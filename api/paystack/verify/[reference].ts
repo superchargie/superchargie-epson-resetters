@@ -1,3 +1,13 @@
+interface PaystackMetadataItem {
+  packageId?: string;
+  title?: string;
+  model?: string;
+  type?: 'download' | 'remote';
+  qty?: number;
+  quantity?: number;
+  unitPriceKsh?: number;
+}
+
 interface PaystackVerifyResponse {
   status: boolean;
   message: string;
@@ -8,6 +18,19 @@ interface PaystackVerifyResponse {
     currency: string;
     channel?: string;
     paid_at?: string;
+    created_at?: string;
+    customer?: {
+      email?: string;
+      first_name?: string;
+      last_name?: string;
+      phone?: string;
+    };
+    metadata?: {
+      customer_name?: string;
+      phone?: string;
+      anydesk_id?: string;
+      items?: PaystackMetadataItem[];
+    };
   };
 }
 
@@ -36,7 +59,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   const rawRef = req.query?.reference;
   const reference = Array.isArray(rawRef) ? rawRef[0] : rawRef;
 
-  if (!reference || !/^[A-Za-z0-9_-]{6,80}$/.test(reference)) {
+  if (!reference || !/^[A-Za-z0-9_.-]{6,80}$/.test(reference)) {
     res.status(400).json({ verified: false, error: 'Invalid transaction reference.' });
     return;
   }
@@ -60,14 +83,25 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       return;
     }
 
-    const verified = payload.data.status === 'success';
+    const d = payload.data;
+    const meta = d.metadata || {};
+    const cust = d.customer || {};
+    const fallbackName = [cust.first_name, cust.last_name].filter(Boolean).join(' ').trim();
+
+    const verified = d.status === 'success';
     res.status(200).json({
       verified,
-      status: payload.data.status,
-      reference: payload.data.reference,
-      amountKsh: Math.round((payload.data.amount || 0) / 100),
-      channel: payload.data.channel || 'paystack',
-      paidAt: payload.data.paid_at || new Date().toISOString(),
+      status: d.status,
+      reference: d.reference,
+      amountKsh: Math.round((d.amount || 0) / 100),
+      currency: d.currency || 'KES',
+      channel: d.channel || 'paystack',
+      paidAt: d.paid_at || d.created_at || new Date().toISOString(),
+      email: cust.email || '',
+      customerName: meta.customer_name || fallbackName || '',
+      phone: meta.phone || cust.phone || '',
+      anydeskId: meta.anydesk_id || '',
+      items: Array.isArray(meta.items) ? meta.items : [],
     });
   } catch {
     res.status(502).json({

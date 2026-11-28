@@ -7,6 +7,7 @@ import {
   Loader2,
   MessageCircle,
 } from 'lucide-react';
+import { type User } from 'firebase/auth';
 import {
   ANYDESK_RESET_PRICE_KSH,
   RESETTER_PRICE_KSH,
@@ -21,23 +22,37 @@ import {
 import {
   buildWhatsAppChatUrl,
   buildWhatsAppOrderMessage,
+  clearPendingPaystackSnapshot,
   fetchPaystackConfig,
   initializePaystackPayment,
+  savePendingPaystackSnapshot,
   verifyPaystackPayment,
   type PaystackInitResult,
+  type PaystackVerifyResult,
 } from '../lib/paystack';
-import { markOrderForwardedToWhatsApp } from '../lib/firestoreStore';
+import {
+  logUserActivity,
+  markOrderForwardedToWhatsApp,
+  recordFormSubmission,
+  recordPaymentToFirestore,
+} from '../lib/firestoreStore';
 
 interface RemoteRequestFormProps {
   prefillModel: string;
   prefillMode: OrderItemType;
-  onOrderCreated: (order: CompletedOrder) => void;
+  currentUser: User | null;
+  onOrderCreated: (
+    order: CompletedOrder,
+    paymentMethod?: 'paystack' | 'whatsapp',
+    meta?: { paidAt?: string }
+  ) => void;
   onOpenOrdersDrawer: () => void;
 }
 
 export function RemoteRequestForm({
   prefillModel,
   prefillMode,
+  currentUser,
   onOrderCreated,
   onOpenOrdersDrawer,
 }: RemoteRequestFormProps) {
@@ -53,6 +68,7 @@ export function RemoteRequestForm({
   const [paystackPublicKey, setPaystackPublicKey] = useState('');
   const [pendingPaystack, setPendingPaystack] = useState<PaystackInitResult | null>(null);
   const [createdOrder, setCreatedOrder] = useState<CompletedOrder | null>(null);
+  const [draftWaOrderId, setDraftWaOrderId] = useState(() => generateOrderId());
 
   useEffect(() => {
     fetchPaystackConfig().then((cfg) => setPaystackPublicKey(cfg.publicKey));
@@ -65,6 +81,11 @@ export function RemoteRequestForm({
   useEffect(() => {
     setServiceMode(prefillMode);
   }, [prefillMode]);
+
+  useEffect(() => {
+    if (currentUser?.email && !email) setEmail(currentUser.email);
+    if (currentUser?.displayName && !name) setName(currentUser.displayName);
+  }, [currentUser]);
 
   const activePrice =
     serviceMode === 'remote' ? ANYDESK_RESET_PRICE_KSH : RESETTER_PRICE_KSH;
@@ -86,6 +107,7 @@ export function RemoteRequestForm({
 
   const whatsappUrl = buildWhatsAppChatUrl(
     buildWhatsAppOrderMessage({
+      orderId: draftWaOrderId,
       customerName: name.trim() || undefined,
       phone: phone.trim() || undefined,
       anydeskId: serviceMode === 'remote' ? anydeskId.trim() || undefined : undefined,
@@ -94,39 +116,82 @@ export function RemoteRequestForm({
     })
   );
 
-  const finalizeOrder = (reference: string) => {
+  const finalizeOrder = (reference: string, verifyResult?: PaystackVerifyResult) => {
     const order: CompletedOrder = {
       orderId: generateOrderId(),
       createdAt: new Date().toISOString(),
-      customerName: name.trim(),
-      phone: phone.trim(),
-      email: email.trim(),
+      customerName: name.trim() || verifyResult?.customerName || currentUser?.displayName || 'Online Customer',
+      phone: phone.trim() || verifyResult?.phone || 'N/A',
+      email: (email.trim() || verifyResult?.email || currentUser?.email || 'guest@order.local').toLowerCase(),
       mpesaRef: reference,
-      anydeskId: serviceMode === 'remote' ? anydeskId.trim() : undefined,
-      totalKsh: activePrice,
+      anydeskId: (serviceMode === 'remote' ? anydeskId.trim() : '') || verifyResult?.anydeskId || undefined,
+      totalKsh: verifyResult?.amountKsh || activePrice,
       items: [singleItem],
+      status: 'paid',
+      paymentMethod: 'paystack',
     };
 
-    onOrderCreated(order);
+    clearPendingPaystackSnapshot();
+
+    void recordPaymentToFirestore(currentUser, {
+      paymentId: reference,
+      orderId: order.orderId,
+      provider: 'paystack',
+      reference,
+      status: 'success',
+      amountKsh: order.totalKsh,
+      currency: verifyResult?.currency || 'KES',
+      channel: verifyResult?.channel || 'online',
+      customerName: order.customerName,
+      email: order.email,
+      phone: order.phone,
+      itemsSummary: singleItem.title,
+      paidAt: verifyResult?.paidAt || new Date().toISOString(),
+    });
+
+    void recordFormSubmission(currentUser, {
+      formType: 'direct_paystack',
+      customerName: order.customerName,
+      phone: order.phone,
+      email: order.email,
+      printerModel: cleanModel,
+      anydeskId: order.anydeskId,
+      serviceMode,
+      itemsSummary: singleItem.title,
+      totalKsh: order.totalKsh,
+      reference,
+      status: 'completed',
+    });
+
+    void logUserActivity(currentUser, {
+      action: 'paystack_verified',
+      details: `Verified direct Paystack payment ${reference} for Epson ${cleanModel}`,
+      model: cleanModel,
+      orderId: order.orderId,
+      reference,
+    });
+
+    onOrderCreated(order, 'paystack', { paidAt: verifyResult?.paidAt });
     setPendingPaystack(null);
     setCreatedOrder(order);
+    setDraftWaOrderId(generateOrderId());
   };
 
-  const handleVerify = async (reference: string) => {
+  const handleVerify = async (reference: string, silent = false) => {
     setIsVerifying(true);
-    setError(null);
+    if (!silent) setError(null);
     try {
       const result = await verifyPaystackPayment(reference);
       if (result.verified) {
-        finalizeOrder(result.reference || reference);
-      } else {
+        finalizeOrder(result.reference || reference, result);
+      } else if (!silent) {
         setError(
           result.error ||
             'Payment not yet confirmed. Complete payment in Paystack then click Verify Payment.'
         );
       }
     } catch {
-      setError('Unable to verify Paystack payment right now.');
+      if (!silent) setError('Unable to verify Paystack payment right now.');
     } finally {
       setIsVerifying(false);
     }
@@ -174,9 +239,57 @@ export function RemoteRequestForm({
 
       setPendingPaystack(init);
 
-      if (window.PaystackPop && paystackPublicKey) {
+      savePendingPaystackSnapshot({
+        reference: init.reference,
+        customerName: name.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        anydeskId: serviceMode === 'remote' ? anydeskId.trim() : undefined,
+        items: [singleItem],
+        totalKsh: init.amountKsh || activePrice,
+        source: 'direct_form',
+        createdAt: new Date().toISOString(),
+      });
+
+      void recordPaymentToFirestore(currentUser, {
+        paymentId: `INIT_${init.reference}`,
+        provider: 'paystack',
+        reference: init.reference,
+        status: 'initialized',
+        amountKsh: init.amountKsh || activePrice,
+        currency: 'KES',
+        customerName: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        itemsSummary: singleItem.title,
+      });
+
+      void recordFormSubmission(currentUser, {
+        formType: 'direct_paystack',
+        customerName: name.trim(),
+        phone: phone.trim(),
+        email: email.trim(),
+        printerModel: cleanModel,
+        anydeskId: serviceMode === 'remote' ? anydeskId.trim() : undefined,
+        serviceMode,
+        itemsSummary: singleItem.title,
+        totalKsh: init.amountKsh || activePrice,
+        reference: init.reference,
+        status: 'payment_started',
+      });
+
+      void logUserActivity(currentUser, {
+        action: 'paystack_init',
+        details: `Started direct Paystack checkout ${init.reference} for Epson ${cleanModel} (${serviceMode})`,
+        model: cleanModel,
+        reference: init.reference,
+      });
+
+      const resolvedPublicKey = init.publicKey || paystackPublicKey;
+
+      if (window.PaystackPop && resolvedPublicKey) {
         const handler = window.PaystackPop.setup({
-          key: paystackPublicKey,
+          key: resolvedPublicKey,
           email: email.trim(),
           amount: init.amountKsh * 100,
           currency: 'KES',
@@ -186,6 +299,9 @@ export function RemoteRequestForm({
           },
           onClose: () => {
             setIsProcessing(false);
+            window.setTimeout(() => {
+              void handleVerify(init.reference, true);
+            }, 900);
           },
         });
         handler.openIframe();
@@ -199,6 +315,64 @@ export function RemoteRequestForm({
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const handleDirectWhatsAppOrder = () => {
+    const orderId = draftWaOrderId;
+    const waRef = `WA-${orderId}`;
+    const waOrder: CompletedOrder = {
+      orderId,
+      createdAt: new Date().toISOString(),
+      customerName: name.trim() || currentUser?.displayName || 'WhatsApp Customer',
+      phone: phone.trim() || 'WhatsApp',
+      email: (email.trim() || currentUser?.email || 'whatsapp@order.local').toLowerCase(),
+      mpesaRef: waRef,
+      anydeskId: serviceMode === 'remote' ? anydeskId.trim() || undefined : undefined,
+      totalKsh: activePrice,
+      items: [singleItem],
+      status: 'pending',
+      paymentMethod: 'whatsapp',
+    };
+
+    void recordFormSubmission(currentUser, {
+      formType: 'direct_whatsapp',
+      customerName: waOrder.customerName,
+      phone: waOrder.phone,
+      email: waOrder.email,
+      printerModel: cleanModel,
+      anydeskId: waOrder.anydeskId,
+      serviceMode,
+      itemsSummary: singleItem.title,
+      totalKsh: activePrice,
+      reference: waRef,
+      status: 'whatsapp_opened',
+    });
+
+    void recordPaymentToFirestore(currentUser, {
+      paymentId: `WA_${orderId}`,
+      orderId,
+      provider: 'whatsapp',
+      reference: waRef,
+      status: 'pending',
+      amountKsh: activePrice,
+      currency: 'KES',
+      channel: 'whatsapp',
+      customerName: waOrder.customerName,
+      email: waOrder.email,
+      phone: waOrder.phone,
+      itemsSummary: singleItem.title,
+    });
+
+    void logUserActivity(currentUser, {
+      action: 'whatsapp_order',
+      details: `Placed direct WhatsApp order ${orderId} for Epson ${cleanModel} (${serviceMode})`,
+      model: cleanModel,
+      orderId,
+      reference: waRef,
+    });
+
+    onOrderCreated(waOrder, 'whatsapp');
+    setDraftWaOrderId(generateOrderId());
   };
 
   if (createdOrder) {
@@ -254,7 +428,16 @@ export function RemoteRequestForm({
             href={buildWhatsAppChatUrl(paidForwardMsg)}
             target="_blank"
             rel="noopener noreferrer"
-            onClick={() => void markOrderForwardedToWhatsApp(createdOrder.orderId)}
+            onClick={() => {
+              void markOrderForwardedToWhatsApp(createdOrder.orderId);
+              void logUserActivity(currentUser, {
+                action: 'whatsapp_forward',
+                details: `Forwarded direct paid order ${createdOrder.orderId} via WhatsApp`,
+                model: primaryItem.model,
+                orderId: createdOrder.orderId,
+                reference: createdOrder.mpesaRef,
+              });
+            }}
             className="inline-flex items-center gap-2 rounded-lg bg-[#15803D] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#166534] transition-colors whitespace-nowrap shrink-0"
           >
             <MessageCircle className="h-4 w-4" />
@@ -263,7 +446,15 @@ export function RemoteRequestForm({
 
           <button
             type="button"
-            onClick={() => triggerResetterPackageDownload(createdOrder, primaryItem)}
+            onClick={() => {
+              void logUserActivity(currentUser, {
+                action: 'download_pdf',
+                details: `Downloaded setup guide PDF for ${createdOrder.orderId}`,
+                model: primaryItem.model,
+                orderId: createdOrder.orderId,
+              });
+              triggerResetterPackageDownload(createdOrder, primaryItem);
+            }}
             className="inline-flex items-center gap-2 rounded-lg bg-[#003399] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#00287A] transition-colors whitespace-nowrap shrink-0"
           >
             <Download className="h-4 w-4" />
@@ -475,6 +666,7 @@ export function RemoteRequestForm({
           href={whatsappUrl}
           target="_blank"
           rel="noopener noreferrer"
+          onClick={handleDirectWhatsAppOrder}
           className="min-h-[46px] inline-flex items-center justify-center gap-2 rounded-lg border border-emerald-700 bg-white px-4 py-2.5 text-sm font-medium text-emerald-800 hover:bg-emerald-50 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
         >
           <MessageCircle className="h-4 w-4" />

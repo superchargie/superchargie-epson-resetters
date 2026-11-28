@@ -85,26 +85,111 @@ service cloud.firestore {
       ])
       && data.keys().hasOnly([
         'orderId', 'ownerUid', 'customerName', 'phone', 'email',
-        'paymentMethod', 'paymentRef', 'anydeskId', 'itemsSummary', 'models',
-        'totalKsh', 'status', 'whatsappForwarded', 'adminNotes', 'createdAt', 'updatedAt'
+        'paymentMethod', 'paymentRef', 'anydeskId', 'itemsSummary', 'models', 'items',
+        'totalKsh', 'status', 'whatsappForwarded', 'source', 'recovered', 'paidAt',
+        'adminNotes', 'createdAt', 'updatedAt'
       ])
       && data.orderId is string && data.orderId.size() >= 6 && data.orderId.size() <= 40 && data.orderId.matches('^[a-zA-Z0-9_\\-]+$')
-      && data.ownerUid is string && data.ownerUid.size() >= 6 && data.ownerUid.size() <= 128
-      && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 100
-      && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 30
-      && data.email is string && data.email.size() >= 5 && data.email.size() <= 120
+      && data.ownerUid is string && data.ownerUid.size() >= 4 && data.ownerUid.size() <= 128
+      && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+      && data.phone is string && data.phone.size() >= 2 && data.phone.size() <= 30
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
       && data.paymentMethod in ['paystack', 'whatsapp']
       && data.paymentRef is string && data.paymentRef.size() >= 3 && data.paymentRef.size() <= 80
       && (!('anydeskId' in data) || (data.anydeskId is string && data.anydeskId.size() <= 40))
       && data.itemsSummary is string && data.itemsSummary.size() >= 3 && data.itemsSummary.size() <= 500
       && data.models is list && data.models.size() >= 1 && data.models.size() <= 15
       && data.models[0] is string && data.models[0].size() <= 30
+      && (!('items' in data) || (data.items is list && data.items.size() >= 1 && data.items.size() <= 20 && data.items[0] is map))
       && data.totalKsh is number && data.totalKsh >= 50 && data.totalKsh <= 500000
       && data.status in ['pending', 'paid', 'in_progress', 'completed', 'cancelled']
       && data.whatsappForwarded is bool
+      && (!('source' in data) || (data.source is string && data.source.size() <= 40))
+      && (!('recovered' in data) || data.recovered is bool)
+      && (!('paidAt' in data) || (data.paidAt is string && data.paidAt.size() <= 60))
       && (!('adminNotes' in data) || (data.adminNotes is string && data.adminNotes.size() <= 400))
       && data.createdAt is timestamp
       && data.updatedAt is timestamp;
+    }
+
+    function isValidPayment(data) {
+      return data.keys().hasAll([
+        'paymentId', 'ownerUid', 'provider', 'reference', 'status',
+        'amountKsh', 'currency', 'customerName', 'email', 'phone',
+        'itemsSummary', 'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'paymentId', 'orderId', 'ownerUid', 'provider', 'reference', 'status',
+        'amountKsh', 'currency', 'channel', 'customerName', 'email', 'phone',
+        'itemsSummary', 'paidAt', 'createdAt', 'updatedAt'
+      ])
+      && data.paymentId is string && data.paymentId.size() >= 4 && data.paymentId.size() <= 80 && data.paymentId.matches('^[a-zA-Z0-9_\\-]+$')
+      && (!('orderId' in data) || (data.orderId is string && data.orderId.size() <= 40))
+      && data.ownerUid is string && data.ownerUid.size() >= 4 && data.ownerUid.size() <= 128
+      && data.provider in ['paystack', 'whatsapp']
+      && data.reference is string && data.reference.size() >= 3 && data.reference.size() <= 80
+      && data.status in ['initialized', 'success', 'failed', 'abandoned', 'pending', 'recovered']
+      && data.amountKsh is number && data.amountKsh >= 50 && data.amountKsh <= 500000
+      && data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 10
+      && (!('channel' in data) || (data.channel is string && data.channel.size() <= 40))
+      && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 100
+      && data.email is string && data.email.size() >= 3 && data.email.size() <= 120
+      && data.phone is string && data.phone.size() >= 2 && data.phone.size() <= 30
+      && data.itemsSummary is string && data.itemsSummary.size() >= 3 && data.itemsSummary.size() <= 500
+      && (!('paidAt' in data) || (data.paidAt is string && data.paidAt.size() <= 60))
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidFormSubmission(data) {
+      return data.keys().hasAll([
+        'submissionId', 'ownerUid', 'formType', 'status', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'submissionId', 'ownerUid', 'formType', 'customerName', 'phone', 'email',
+        'printerModel', 'anydeskId', 'serviceMode', 'itemsSummary', 'totalKsh',
+        'reference', 'status', 'pageUrl', 'createdAt'
+      ])
+      && data.submissionId is string && data.submissionId.size() >= 6 && data.submissionId.size() <= 60 && data.submissionId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.ownerUid is string && data.ownerUid.size() >= 4 && data.ownerUid.size() <= 128
+      && data.formType in [
+        'hero_search', 'catalog_search', 'cart_paystack',
+        'cart_whatsapp', 'direct_paystack', 'direct_whatsapp'
+      ]
+      && (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 100))
+      && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+      && (!('email' in data) || (data.email is string && data.email.size() <= 120))
+      && (!('printerModel' in data) || (data.printerModel is string && data.printerModel.size() <= 80))
+      && (!('anydeskId' in data) || (data.anydeskId is string && data.anydeskId.size() <= 40))
+      && (!('serviceMode' in data) || (data.serviceMode is string && data.serviceMode.size() <= 30))
+      && (!('itemsSummary' in data) || (data.itemsSummary is string && data.itemsSummary.size() <= 500))
+      && (!('totalKsh' in data) || (data.totalKsh is number && data.totalKsh >= 0 && data.totalKsh <= 500000))
+      && (!('reference' in data) || (data.reference is string && data.reference.size() <= 80))
+      && data.status is string && data.status.size() >= 2 && data.status.size() <= 40
+      && (!('pageUrl' in data) || (data.pageUrl is string && data.pageUrl.size() <= 300))
+      && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+        'logId', 'sessionId', 'ownerUid', 'action', 'details', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'logId', 'sessionId', 'ownerUid', 'actorEmail', 'action', 'details',
+        'model', 'orderId', 'reference', 'path', 'device', 'createdAt'
+      ])
+      && data.logId is string && data.logId.size() >= 6 && data.logId.size() <= 60 && data.logId.matches('^[a-zA-Z0-9_\\-]+$')
+      && data.sessionId is string && data.sessionId.size() >= 6 && data.sessionId.size() <= 60
+      && data.ownerUid is string && data.ownerUid.size() >= 4 && data.ownerUid.size() <= 128
+      && (!('actorEmail' in data) || (data.actorEmail is string && data.actorEmail.size() <= 120))
+      && data.action is string && data.action.size() >= 2 && data.action.size() <= 60
+      && data.details is string && data.details.size() >= 1 && data.details.size() <= 400
+      && (!('model' in data) || (data.model is string && data.model.size() <= 40))
+      && (!('orderId' in data) || (data.orderId is string && data.orderId.size() <= 40))
+      && (!('reference' in data) || (data.reference is string && data.reference.size() <= 80))
+      && (!('path' in data) || (data.path is string && data.path.size() <= 200))
+      && (!('device' in data) || (data.device is string && data.device.size() <= 40))
+      && data.createdAt is timestamp;
     }
 
     function isValidCustomerProfile(data, uid) {
@@ -142,22 +227,29 @@ service cloud.firestore {
     }
 
     // --- Collection: /orders/{orderId} ---
-    // PII isolated to owner or Admin
+    // Guests and verified customers can create; PII reads strictly isolated to owner or Admin
     match /orders/{orderId} {
       allow get: if isVerifiedUser()
         && isValidId(orderId)
-        && (existing().ownerUid == request.auth.uid || isAdmin());
+        && (existing().ownerUid == request.auth.uid || existing().email == request.auth.token.email || isAdmin());
       allow list: if isVerifiedUser()
-        && (resource.data.ownerUid == request.auth.uid || isAdminEmail());
-      allow create: if isVerifiedUser()
-        && isValidId(orderId)
+        && (resource.data.ownerUid == request.auth.uid || resource.data.email == request.auth.token.email || isAdminEmail());
+      allow create: if isValidId(orderId)
         && isValidOrder(incoming())
         && incoming().orderId == orderId
-        && incoming().ownerUid == request.auth.uid
-        && incoming().status in ['pending', 'paid']
-        && !('adminNotes' in incoming())
         && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isVerifiedUser()
+            && incoming().ownerUid == request.auth.uid
+            && incoming().status in ['pending', 'paid']
+            && !('adminNotes' in incoming())) ||
+          (!isSignedIn()
+            && incoming().ownerUid == 'guest'
+            && incoming().status in ['pending', 'paid']
+            && !('adminNotes' in incoming()))
+        );
       allow update: if isVerifiedUser()
         && isValidId(orderId)
         && isValidOrder(incoming())
@@ -166,9 +258,7 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time
         && (
-          // Tier 1: Admin can update order status and notes
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'whatsappForwarded', 'updatedAt'])) ||
-          // Tier 2: Owner can only mark whatsappForwarded on non-terminal orders
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'whatsappForwarded', 'paymentRef', 'paidAt', 'recovered', 'updatedAt'])) ||
           (existing().ownerUid == request.auth.uid
             && !(existing().status in ['completed', 'cancelled'])
             && incoming().whatsappForwarded == true
@@ -177,6 +267,67 @@ service cloud.firestore {
       allow delete: if isVerifiedUser()
         && isValidId(orderId)
         && isAdmin();
+    }
+
+    // --- Collection: /payments/{paymentId} ---
+    // Immutable payment ledger; guests/owners can create, only owner or Admin can read
+    match /payments/{paymentId} {
+      allow get: if isVerifiedUser()
+        && isValidId(paymentId)
+        && (existing().ownerUid == request.auth.uid || existing().email == request.auth.token.email || isAdmin());
+      allow list: if isVerifiedUser()
+        && (resource.data.ownerUid == request.auth.uid || resource.data.email == request.auth.token.email || isAdminEmail());
+      allow create: if isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().paymentId == paymentId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          (isVerifiedUser() && incoming().ownerUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().ownerUid == 'guest')
+        );
+      allow update: if isAdmin()
+        && isValidId(paymentId)
+        && isValidPayment(incoming())
+        && incoming().paymentId == existing().paymentId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(paymentId);
+    }
+
+    // --- Collection: /formSubmissions/{submissionId} ---
+    // Immutable write-once dropbox for every form; strictly Admin read
+    match /formSubmissions/{submissionId} {
+      allow get: if isAdmin() && isValidId(submissionId);
+      allow list: if isAdminEmail();
+      allow create: if isValidId(submissionId)
+        && isValidFormSubmission(incoming())
+        && incoming().submissionId == submissionId
+        && incoming().createdAt == request.time
+        && (
+          (isVerifiedUser() && incoming().ownerUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().ownerUid == 'guest')
+        );
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(submissionId);
+    }
+
+    // --- Collection: /activityLogs/{logId} ---
+    // Immutable write-once audit trail; strictly Admin read
+    match /activityLogs/{logId} {
+      allow get: if isAdmin() && isValidId(logId);
+      allow list: if isAdminEmail();
+      allow create: if isValidId(logId)
+        && isValidActivityLog(incoming())
+        && incoming().logId == logId
+        && incoming().createdAt == request.time
+        && (
+          (isVerifiedUser() && incoming().ownerUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().ownerUid == 'guest')
+        );
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(logId);
     }
 
     // --- Collection: /customers/{uid} ---

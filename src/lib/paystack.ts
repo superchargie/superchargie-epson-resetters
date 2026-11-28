@@ -3,6 +3,8 @@ import { type CartItem } from '../types/orders';
 export const SUPPORT_WHATSAPP_LOCAL = '0707 637 143';
 export const SUPPORT_WHATSAPP_INTL = '254707637143';
 
+const PENDING_PAYSTACK_KEY = 'epson_resetters_pending_paystack_v1';
+
 declare global {
   interface Window {
     PaystackPop?: {
@@ -32,6 +34,17 @@ export interface PaystackInitResult {
   authorizationUrl: string;
   accessCode: string;
   amountKsh: number;
+  publicKey?: string;
+}
+
+export interface PaystackMetadataItem {
+  packageId?: string;
+  title?: string;
+  model?: string;
+  type?: 'download' | 'remote';
+  qty?: number;
+  quantity?: number;
+  unitPriceKsh?: number;
 }
 
 export interface PaystackVerifyResult {
@@ -39,9 +52,69 @@ export interface PaystackVerifyResult {
   status?: string;
   reference?: string;
   amountKsh?: number;
+  currency?: string;
   channel?: string;
   paidAt?: string;
+  email?: string;
+  customerName?: string;
+  phone?: string;
+  anydeskId?: string;
+  items?: PaystackMetadataItem[];
   error?: string;
+}
+
+export interface PaystackLedgerTransaction {
+  id: number;
+  reference: string;
+  status: string;
+  amountKsh: number;
+  currency: string;
+  channel: string;
+  paidAt: string;
+  createdAt: string;
+  email: string;
+  customerName: string;
+  phone: string;
+  anydeskId: string;
+  items: PaystackMetadataItem[];
+}
+
+export interface PendingPaystackSnapshot {
+  reference: string;
+  customerName: string;
+  phone: string;
+  email: string;
+  anydeskId?: string;
+  items: CartItem[];
+  totalKsh: number;
+  source: 'cart_checkout' | 'direct_form';
+  createdAt: string;
+}
+
+export function savePendingPaystackSnapshot(snapshot: PendingPaystackSnapshot): void {
+  try {
+    window.localStorage.setItem(PENDING_PAYSTACK_KEY, JSON.stringify(snapshot));
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+export function loadPendingPaystackSnapshot(): PendingPaystackSnapshot | null {
+  try {
+    const raw = window.localStorage.getItem(PENDING_PAYSTACK_KEY);
+    if (!raw) return null;
+    return JSON.parse(raw) as PendingPaystackSnapshot;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingPaystackSnapshot(): void {
+  try {
+    window.localStorage.removeItem(PENDING_PAYSTACK_KEY);
+  } catch {
+    // Ignore storage issues
+  }
 }
 
 export async function fetchPaystackConfig(): Promise<PaystackConfig> {
@@ -70,6 +143,7 @@ export async function initializePaystackPayment(payload: {
       phone: payload.phone,
       anydeskId: payload.anydeskId,
       items: payload.items.map((item) => ({
+        packageId: item.packageId,
         title: item.title,
         model: item.model,
         type: item.type,
@@ -94,11 +168,31 @@ export async function verifyPaystackPayment(reference: string): Promise<Paystack
   return data;
 }
 
+export async function fetchPaystackTransactions(
+  idToken: string,
+  perPage = 100
+): Promise<PaystackLedgerTransaction[]> {
+  const res = await fetch(`/api/paystack/transactions?perPage=${perPage}`, {
+    headers: {
+      Authorization: `Bearer ${idToken}`,
+    },
+  });
+  const data = (await res.json()) as {
+    transactions?: PaystackLedgerTransaction[];
+    error?: string;
+  };
+  if (!res.ok || !Array.isArray(data.transactions)) {
+    throw new Error(data.error || 'Could not load Paystack transactions.');
+  }
+  return data.transactions;
+}
+
 export function buildWhatsAppChatUrl(message: string): string {
   return `https://wa.me/${SUPPORT_WHATSAPP_INTL}?text=${encodeURIComponent(message)}`;
 }
 
 export function buildWhatsAppOrderMessage(params: {
+  orderId?: string;
   customerName?: string;
   phone?: string;
   anydeskId?: string;
@@ -113,7 +207,9 @@ export function buildWhatsAppOrderMessage(params: {
   );
 
   return [
-    'Hello, I would like to place an Epson Resetter order:',
+    params.orderId
+      ? `Hello, I would like to place an Epson Resetter order (${params.orderId}):`
+      : 'Hello, I would like to place an Epson Resetter order:',
     ...itemLines,
     `Total: KSh ${params.totalKsh}`,
     params.customerName ? `Name: ${params.customerName}` : null,

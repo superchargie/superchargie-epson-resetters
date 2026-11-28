@@ -48,7 +48,7 @@ export function ResetterModal({ pkg, onClose, onAddToCart }: ResetterModalProps)
         <div className="flex items-start justify-between gap-3 border-b border-slate-200 px-4 py-4 sm:px-6 sm:py-5">
           <div className="min-w-0">
             <p className="text-xs font-medium text-slate-500">
-              {pkg.seriesLabel} · {pkg.osSupport} · {pkg.fileSize}
+              {pkg.seriesLabel} · {pkg.osSupport}
             </p>
             <h3
               id="resetter-modal-title"
@@ -117,7 +117,7 @@ export function ResetterModal({ pkg, onClose, onAddToCart }: ResetterModalProps)
                   </span>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
-                  Full offline utility ({pkg.fileSize}) for unlimited future resets on Windows via USB.
+                  Full offline utility for unlimited future resets on Windows via USB.
                 </p>
               </button>
 

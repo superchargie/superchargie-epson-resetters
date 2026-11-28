@@ -92,7 +92,7 @@
     },
     "Order": {
       "title": "Order",
-      "description": "A customer purchase for an Epson AdjProg resetter or AnyDesk remote reset session.",
+      "description": "A customer purchase for an Epson AdjProg resetter or AnyDesk remote reset session (signed-in, guest, WhatsApp, or Paystack-recovered).",
       "type": "object",
       "properties": {
         "orderId": {
@@ -103,22 +103,22 @@
         },
         "ownerUid": {
           "type": "string",
-          "minLength": 6,
+          "minLength": 4,
           "maxLength": 128
         },
         "customerName": {
           "type": "string",
-          "minLength": 2,
+          "minLength": 1,
           "maxLength": 100
         },
         "phone": {
           "type": "string",
-          "minLength": 7,
+          "minLength": 2,
           "maxLength": 30
         },
         "email": {
           "type": "string",
-          "minLength": 5,
+          "minLength": 3,
           "maxLength": 120
         },
         "paymentMethod": {
@@ -143,6 +143,10 @@
           "type": "array",
           "description": "Up to 15 ordered model codes"
         },
+        "items": {
+          "type": "array",
+          "description": "Up to 20 structured line items for product download restoration"
+        },
         "totalKsh": {
           "type": "number"
         },
@@ -152,6 +156,17 @@
         },
         "whatsappForwarded": {
           "type": "boolean"
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "recovered": {
+          "type": "boolean"
+        },
+        "paidAt": {
+          "type": "string",
+          "maxLength": 60
         },
         "adminNotes": {
           "type": "string",
@@ -182,6 +197,240 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Every Paystack or WhatsApp payment attempt, verified transaction, and recovered payment.",
+      "type": "object",
+      "properties": {
+        "paymentId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["paystack", "whatsapp"]
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["initialized", "success", "failed", "abandoned", "pending", "recovered"]
+        },
+        "amountKsh": {
+          "type": "number"
+        },
+        "currency": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 10
+        },
+        "channel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 30
+        },
+        "itemsSummary": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 500
+        },
+        "paidAt": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "paymentId",
+        "ownerUid",
+        "provider",
+        "reference",
+        "status",
+        "amountKsh",
+        "currency",
+        "customerName",
+        "email",
+        "phone",
+        "itemsSummary",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FormSubmission": {
+      "title": "FormSubmission",
+      "description": "Immutable log of every storefront form submission across search, cart checkout, direct order, and WhatsApp order forms.",
+      "type": "object",
+      "properties": {
+        "submissionId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128
+        },
+        "formType": {
+          "type": "string",
+          "enum": [
+            "hero_search",
+            "catalog_search",
+            "cart_paystack",
+            "cart_whatsapp",
+            "direct_paystack",
+            "direct_whatsapp"
+          ]
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "printerModel": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "anydeskId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "serviceMode": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "itemsSummary": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "totalKsh": {
+          "type": "number"
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "pageUrl": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["submissionId", "ownerUid", "formType", "status", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Immutable user activity trail for storefront actions, checkouts, WhatsApp clicks, downloads, and recoveries.",
+      "type": "object",
+      "properties": {
+        "logId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 6,
+          "maxLength": 60
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 128
+        },
+        "actorEmail": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "action": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "details": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "orderId": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "device": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["logId", "sessionId", "ownerUid", "action", "details", "createdAt"]
     },
     "CustomerProfile": {
       "title": "CustomerProfile",
@@ -228,7 +477,19 @@
     },
     "/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
-      "description": "Customer orders and AnyDesk remote reset bookings"
+      "description": "Customer orders (signed-in, guest, WhatsApp, and recovered Paystack orders)"
+    },
+    "/payments/{paymentId}": {
+      "schema": { "$ref": "#/entities/Payment" },
+      "description": "Paystack and manual payment attempts, verified transactions, and recovered records"
+    },
+    "/formSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/FormSubmission" },
+      "description": "Immutable log of every storefront form submission"
+    },
+    "/activityLogs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Immutable user activity trail across storefront sessions"
     },
     "/customers/{uid}": {
       "schema": { "$ref": "#/entities/CustomerProfile" },

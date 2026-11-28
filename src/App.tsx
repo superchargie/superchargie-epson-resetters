@@ -3,11 +3,13 @@ import {
   ArrowRight,
   BookOpen,
   Check,
+  LogIn,
   MessageCircle,
   Search,
   Printer,
   ShieldAlert,
   ShoppingBag,
+  UserCheck,
   X,
 } from 'lucide-react';
 import {
@@ -22,6 +24,7 @@ import {
   type ResetterSeries,
 } from './data/epsonResetters';
 import {
+  generateOrderId,
   loadCart,
   loadOrders,
   saveCart,
@@ -35,11 +38,16 @@ import { DiagnosticPanel } from './components/DiagnosticPanel';
 import { RemoteRequestForm } from './components/RemoteRequestForm';
 import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
 import { onAuthStateChanged, type User } from 'firebase/auth';
-import { collection, onSnapshot } from 'firebase/firestore';
+import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { FaqSection } from './components/FaqSection';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
 import { useSeoHead } from './hooks/useSeoHead';
-import { buildWhatsAppChatUrl } from './lib/paystack';
+import {
+  buildWhatsAppChatUrl,
+  clearPendingPaystackSnapshot,
+  loadPendingPaystackSnapshot,
+  verifyPaystackPayment,
+} from './lib/paystack';
 import {
   auth,
   completeRedirectSignInIfPresent,
@@ -49,8 +57,16 @@ import {
   signOutUser,
   syncCustomerProfile,
 } from './lib/firebase';
-import { saveOrderToFirestore } from './lib/firestoreStore';
+import {
+  firestoreOrderToCompletedOrder,
+  logUserActivity,
+  recordFormSubmission,
+  recordPaymentToFirestore,
+  saveOrderToFirestore,
+  type FirestoreOrderRecord,
+} from './lib/firestoreStore';
 
+const BRAND_LOGO = '/assets/aistudio/53a75970-5835-431b-8e2d-48641897183b_7419ff25.png';
 const HERO_IMAGE = '/src/assets/images/hero_epson_workshop_1795069829394.jpg';
 const GUIDE_IMAGE = '/src/assets/images/guide_usb_maintenance_1795069828830.jpg';
 const REMOTE_IMAGE = '/src/assets/images/remote_anydesk_support_1795069829064.jpg';
@@ -111,6 +127,8 @@ export default function App() {
 
   const [cart, setCart] = useState<CartItem[]>(() => loadCart());
   const [orders, setOrders] = useState<CompletedOrder[]>(() => loadOrders());
+  const [uidOrders, setUidOrders] = useState<FirestoreOrderRecord[]>([]);
+  const [emailOrders, setEmailOrders] = useState<FirestoreOrderRecord[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'cart' | 'orders'>('cart');
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -146,6 +164,186 @@ export default function App() {
       }
     });
     return () => unsubAuth();
+  }, []);
+
+  // Keep signed-in users' purchased products synced live from Firestore across all devices/sessions
+  useEffect(() => {
+    if (!currentUser || !currentUser.emailVerified) {
+      setUidOrders([]);
+      setEmailOrders([]);
+      return;
+    }
+
+    const uidQuery = query(
+      collection(db, 'orders'),
+      where('ownerUid', '==', currentUser.uid)
+    );
+    const unsubUid = onSnapshot(
+      uidQuery,
+      (snap) => {
+        setUidOrders(snap.docs.map((d) => d.data() as FirestoreOrderRecord));
+      },
+      (err) => {
+        console.warn('User UID orders sync warning:', err.message);
+      }
+    );
+
+    const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
+    let unsubEmail: (() => void) | null = null;
+    if (normalizedEmail) {
+      const emailQuery = query(
+        collection(db, 'orders'),
+        where('email', '==', normalizedEmail)
+      );
+      unsubEmail = onSnapshot(
+        emailQuery,
+        (snap) => {
+          setEmailOrders(snap.docs.map((d) => d.data() as FirestoreOrderRecord));
+        },
+        (err) => {
+          console.warn('User email orders sync warning:', err.message);
+        }
+      );
+    } else {
+      setEmailOrders([]);
+    }
+
+    return () => {
+      unsubUid();
+      if (unsubEmail) unsubEmail();
+    };
+  }, [currentUser]);
+
+  // Log initial page view, auto-recover Paystack redirect callbacks, and sync unrecorded local orders
+  useEffect(() => {
+    void logUserActivity(auth.currentUser, {
+      action: 'page_view',
+      details: `Visited ${window.location.pathname}${window.location.search}`,
+      model: new URLSearchParams(window.location.search).get('model') || undefined,
+    });
+
+    const params = new URLSearchParams(window.location.search);
+    const callbackRef =
+      params.get('paystack_ref') || params.get('reference') || params.get('trxref');
+
+    if (callbackRef && callbackRef.trim().length >= 4) {
+      const cleanRef = callbackRef.trim();
+      void (async () => {
+        try {
+          const result = await verifyPaystackPayment(cleanRef);
+          if (result.verified) {
+            const snapshot = loadPendingPaystackSnapshot();
+            const matchedSnapshot = snapshot && snapshot.reference === cleanRef ? snapshot : null;
+
+            const recoveredItems: CartItem[] =
+              matchedSnapshot?.items?.length
+                ? matchedSnapshot.items
+                : result.items?.length
+                ? result.items.map((it, idx) => ({
+                    key: `${it.packageId || 'direct'}-${it.model || 'L3210'}-${it.type || 'download'}-${idx}`,
+                    packageId: it.packageId || 'direct-order',
+                    title: it.title || `Epson ${it.model || 'Printer'} Adjustment Program`,
+                    model: it.model || 'L3210',
+                    type: it.type === 'remote' ? 'remote' : 'download',
+                    unitPriceKsh: it.unitPriceKsh || (it.type === 'remote' ? ANYDESK_RESET_PRICE_KSH : RESETTER_PRICE_KSH),
+                    quantity: it.qty || it.quantity || 1,
+                  }))
+                : [
+                    {
+                      key: `recovered-${cleanRef}`,
+                      packageId: 'direct-order',
+                      title: 'Epson Adjustment Program Order',
+                      model: 'L3210',
+                      type: 'download',
+                      unitPriceKsh: result.amountKsh || RESETTER_PRICE_KSH,
+                      quantity: 1,
+                    },
+                  ];
+
+            const recoveredOrder: CompletedOrder = {
+              orderId: generateOrderId(),
+              createdAt: result.paidAt || new Date().toISOString(),
+              customerName: matchedSnapshot?.customerName || result.customerName || 'Online Customer',
+              phone: matchedSnapshot?.phone || result.phone || 'N/A',
+              email: matchedSnapshot?.email || result.email || 'guest@order.local',
+              mpesaRef: result.reference || cleanRef,
+              anydeskId: matchedSnapshot?.anydeskId || result.anydeskId || undefined,
+              items: recoveredItems,
+              totalKsh: result.amountKsh || matchedSnapshot?.totalKsh || RESETTER_PRICE_KSH,
+            };
+
+            setOrders((prev) => {
+              const exists = prev.some((o) => o.mpesaRef === recoveredOrder.mpesaRef);
+              return exists ? prev : [recoveredOrder, ...prev];
+            });
+            setCart([]);
+            clearPendingPaystackSnapshot();
+
+            await saveOrderToFirestore(auth.currentUser, recoveredOrder, 'paystack', {
+              source: 'paystack_redirect_callback',
+              paidAt: result.paidAt,
+            });
+            await recordPaymentToFirestore(auth.currentUser, {
+              paymentId: recoveredOrder.mpesaRef,
+              orderId: recoveredOrder.orderId,
+              provider: 'paystack',
+              reference: recoveredOrder.mpesaRef,
+              status: 'success',
+              amountKsh: recoveredOrder.totalKsh,
+              currency: result.currency || 'KES',
+              channel: result.channel || 'online',
+              customerName: recoveredOrder.customerName,
+              email: recoveredOrder.email,
+              phone: recoveredOrder.phone,
+              itemsSummary: recoveredItems.map((i) => `Epson ${i.model} x${i.quantity}`).join('; '),
+              paidAt: result.paidAt,
+            });
+            await logUserActivity(auth.currentUser, {
+              action: 'paystack_redirect_verified',
+              details: `Recovered & verified Paystack redirect payment ${cleanRef}`,
+              orderId: recoveredOrder.orderId,
+              reference: cleanRef,
+            });
+
+            setDrawerTab('orders');
+            setDrawerOpen(true);
+          }
+        } catch {
+          // Ignore transient callback errors
+        } finally {
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('paystack_ref');
+          cleanUrl.searchParams.delete('reference');
+          cleanUrl.searchParams.delete('trxref');
+          window.history.replaceState({}, '', cleanUrl.toString());
+        }
+      })();
+    }
+
+    // Backfill any historical browser-local orders into Firestore once
+    try {
+      const SYNCED_KEY = 'epson_resetters_synced_orders_v1';
+      const syncedRaw = window.localStorage.getItem(SYNCED_KEY);
+      const syncedIds = new Set<string>(syncedRaw ? (JSON.parse(syncedRaw) as string[]) : []);
+      const localList = loadOrders();
+      const unsynced = localList.filter((ord) => !syncedIds.has(ord.orderId));
+      if (unsynced.length > 0) {
+        void (async () => {
+          for (const ord of unsynced) {
+            const isWa = (ord.mpesaRef || '').startsWith('WA');
+            await saveOrderToFirestore(auth.currentUser, ord, isWa ? 'whatsapp' : 'paystack', {
+              source: 'auto_local_recovery',
+              recovered: true,
+              paidAt: ord.createdAt,
+            });
+            syncedIds.add(ord.orderId);
+          }
+          window.localStorage.setItem(SYNCED_KEY, JSON.stringify(Array.from(syncedIds)));
+        })();
+      }
+    } catch {
+      // Ignore storage parsing errors
+    }
   }, []);
 
   useEffect(() => {
@@ -199,6 +397,16 @@ export default function App() {
       url.searchParams.delete('model');
     }
     window.history.replaceState({}, '', url.toString());
+    void recordFormSubmission(currentUser, {
+      formType: 'catalog_search',
+      printerModel: model.trim(),
+      status: 'selected',
+    });
+    void logUserActivity(currentUser, {
+      action: 'model_select',
+      details: `Selected model ${model.trim()}`,
+      model: model.trim(),
+    });
     scrollToSection('catalog');
   };
 
@@ -209,6 +417,57 @@ export default function App() {
   useEffect(() => {
     saveOrders(orders);
   }, [orders]);
+
+  const accountOrders = useMemo(() => {
+    const PLACEHOLDER_EMAILS = new Set([
+      'guest@order.local',
+      'whatsapp@order.local',
+      'recovered@paystack.local',
+    ]);
+    const signedEmail = (currentUser?.email || '').trim().toLowerCase();
+
+    const byOrderId = new Map<string, CompletedOrder>();
+    const refToOrderId = new Map<string, string>();
+
+    // Include local browser orders (filtered against unrelated account emails when signed in)
+    for (const localOrd of orders) {
+      const localEmail = (localOrd.email || '').trim().toLowerCase();
+      if (
+        signedEmail &&
+        localEmail &&
+        !PLACEHOLDER_EMAILS.has(localEmail) &&
+        localEmail !== signedEmail
+      ) {
+        continue;
+      }
+      byOrderId.set(localOrd.orderId, localOrd);
+      if (localOrd.mpesaRef && /^EPS-\d+/i.test(localOrd.mpesaRef.trim())) {
+        refToOrderId.set(localOrd.mpesaRef.trim().toLowerCase(), localOrd.orderId);
+      }
+    }
+
+    // Authoritative Firestore records take precedence (cross-device purchases + live status unlocks)
+    const firestoreRawMap = new Map<string, FirestoreOrderRecord>();
+    for (const rec of [...uidOrders, ...emailOrders]) {
+      firestoreRawMap.set(rec.orderId, rec);
+    }
+
+    for (const rec of firestoreRawMap.values()) {
+      const converted = firestoreOrderToCompletedOrder(rec, allResetters);
+      const refKey = (converted.mpesaRef || '').trim().toLowerCase();
+      if (refKey && refToOrderId.has(refKey)) {
+        const existingLocalId = refToOrderId.get(refKey)!;
+        if (existingLocalId !== converted.orderId) {
+          byOrderId.delete(existingLocalId);
+        }
+      }
+      byOrderId.set(converted.orderId, converted);
+    }
+
+    return Array.from(byOrderId.values()).sort(
+      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+    );
+  }, [orders, uidOrders, emailOrders, allResetters, currentUser]);
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -235,13 +494,31 @@ export default function App() {
 
   const handleHeroSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setSearchQuery(heroQuickQuery);
+    const q = heroQuickQuery.trim();
+    setSearchQuery(q);
     setActiveSeries('all');
+    if (q) {
+      void recordFormSubmission(currentUser, {
+        formType: 'hero_search',
+        printerModel: q,
+        status: 'submitted',
+      });
+      void logUserActivity(currentUser, {
+        action: 'hero_search',
+        details: `Searched printer model "${q}" in hero`,
+        model: q,
+      });
+    }
     scrollToSection('catalog');
   };
 
   const handleBookInForm = (model: string, mode: OrderItemType) => {
     setFormPrefill({ model, mode });
+    void logUserActivity(currentUser, {
+      action: 'jump_to_order_form',
+      details: `Jumped to order form (${mode}) for ${model || 'custom model'}`,
+      model: model || undefined,
+    });
     scrollToSection('remote-reset');
   };
 
@@ -275,6 +552,12 @@ export default function App() {
       ];
     });
 
+    void logUserActivity(currentUser, {
+      action: 'add_to_cart',
+      details: `Added Epson ${model} (${type}) to cart`,
+      model,
+    });
+
     if (openDrawerAfter) {
       setDrawerTab('cart');
       setDrawerOpen(true);
@@ -295,19 +578,57 @@ export default function App() {
     setCart((prev) => prev.filter((item) => item.key !== key));
   };
 
-  const handleCompleteCartOrder = (order: CompletedOrder) => {
-    setOrders((prev) => [order, ...prev]);
-    setCart([]);
-    if (currentUser) {
-      void saveOrderToFirestore(currentUser, order, 'paystack');
+  const markLocalOrderSynced = (orderId: string) => {
+    try {
+      const SYNCED_KEY = 'epson_resetters_synced_orders_v1';
+      const raw = window.localStorage.getItem(SYNCED_KEY);
+      const list = raw ? (JSON.parse(raw) as string[]) : [];
+      if (!list.includes(orderId)) {
+        list.push(orderId);
+        window.localStorage.setItem(SYNCED_KEY, JSON.stringify(list));
+      }
+    } catch {
+      // Ignore storage issues
     }
   };
 
-  const handleDirectOrderCreated = (order: CompletedOrder) => {
-    setOrders((prev) => [order, ...prev]);
-    if (currentUser) {
-      void saveOrderToFirestore(currentUser, order, 'paystack');
+  const handleCompleteCartOrder = (
+    order: CompletedOrder,
+    paymentMethod: 'paystack' | 'whatsapp' = 'paystack',
+    meta?: { paidAt?: string }
+  ) => {
+    setOrders((prev) => {
+      const exists = prev.some(
+        (o) => o.orderId === order.orderId || (order.mpesaRef && o.mpesaRef === order.mpesaRef)
+      );
+      return exists ? prev : [order, ...prev];
+    });
+    if (paymentMethod === 'paystack') {
+      setCart([]);
     }
+    markLocalOrderSynced(order.orderId);
+    void saveOrderToFirestore(currentUser, order, paymentMethod, {
+      source: paymentMethod === 'whatsapp' ? 'cart_whatsapp' : 'cart_paystack',
+      paidAt: meta?.paidAt,
+    });
+  };
+
+  const handleDirectOrderCreated = (
+    order: CompletedOrder,
+    paymentMethod: 'paystack' | 'whatsapp' = 'paystack',
+    meta?: { paidAt?: string }
+  ) => {
+    setOrders((prev) => {
+      const exists = prev.some(
+        (o) => o.orderId === order.orderId || (order.mpesaRef && o.mpesaRef === order.mpesaRef)
+      );
+      return exists ? prev : [order, ...prev];
+    });
+    markLocalOrderSynced(order.orderId);
+    void saveOrderToFirestore(currentUser, order, paymentMethod, {
+      source: paymentMethod === 'whatsapp' ? 'direct_whatsapp' : 'direct_paystack',
+      paidAt: meta?.paidAt,
+    });
   };
 
   const handleSignIn = async () => {
@@ -335,12 +656,22 @@ export default function App() {
     <div className="min-h-screen bg-[#F8FAFC] text-[#0F172A]">
       {/* Top Bar: Strict 3-Zone Contract */}
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 sm:px-6 h-16">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 h-16">
           <a
             href="#top"
-            className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+            className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003399] rounded-lg"
           >
-            Epson Resetters
+            <img
+              src={BRAND_LOGO}
+              alt="Reset Epson by Mwash Cyber logo"
+              className="h-9 w-9 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+            />
+            <span className="flex flex-col leading-tight">
+              <span className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900">
+                Epson Resetters
+              </span>
+              <span className="text-[10px] font-medium text-slate-500">by Mwash Cyber</span>
+            </span>
           </a>
 
           <nav
@@ -373,21 +704,47 @@ export default function App() {
             </a>
           </nav>
 
-          <div className="shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
+            {currentUser ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerTab('orders');
+                  setDrawerOpen(true);
+                }}
+                title={currentUser.email || 'Account'}
+                className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-800 hover:border-[#003399] hover:text-[#003399] transition-colors whitespace-nowrap shrink-0"
+              >
+                <UserCheck className="h-3.5 w-3.5 text-[#003399]" />
+                <span>My Products ({accountOrders.length})</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => void handleSignIn()}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-[#003399] hover:text-[#003399] transition-colors whitespace-nowrap shrink-0"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Sign In</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
-                setDrawerTab(cartItemCount > 0 ? 'cart' : orders.length > 0 ? 'orders' : 'cart');
+                setDrawerTab(
+                  cartItemCount > 0 ? 'cart' : accountOrders.length > 0 ? 'orders' : 'cart'
+                );
                 setDrawerOpen(true);
               }}
-              className="inline-flex items-center gap-2 rounded-lg bg-[#003399] px-4 py-2 text-sm font-medium text-white hover:bg-[#00287A] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003399]"
+              className="inline-flex items-center gap-2 rounded-lg bg-[#003399] px-3.5 sm:px-4 py-2 text-sm font-medium text-white hover:bg-[#00287A] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003399]"
             >
               <ShoppingBag className="h-4 w-4" />
               <span className="tabular-nums">
                 {cartItemCount > 0
                   ? `Cart (${cartItemCount})`
-                  : orders.length > 0
-                  ? `Orders (${orders.length})`
+                  : accountOrders.length > 0
+                  ? `Products (${accountOrders.length})`
                   : 'Cart (0)'}
               </span>
             </button>
@@ -624,7 +981,7 @@ export default function App() {
                   <div>
                     <div className="flex items-center justify-between gap-2 text-xs text-slate-500">
                       <span className="truncate">
-                        {pkg.seriesLabel} · {pkg.osSupport} · {pkg.fileSize}
+                        {pkg.seriesLabel} · {pkg.osSupport}
                       </span>
                       {pkg.popular && (
                         <span className="font-medium text-[#003399] whitespace-nowrap shrink-0">
@@ -671,7 +1028,14 @@ export default function App() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => setSelectedPackage(pkg)}
+                        onClick={() => {
+                          setSelectedPackage(pkg);
+                          void logUserActivity(currentUser, {
+                            action: 'package_open',
+                            details: `Opened package details: ${pkg.title}`,
+                            model: pkg.primaryModels[0],
+                          });
+                        }}
                         className="min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 sm:py-2 text-xs font-medium text-slate-900 hover:border-[#003399] hover:text-[#003399] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003399]"
                       >
                         Models &amp; Remote
@@ -900,6 +1264,7 @@ export default function App() {
                 <RemoteRequestForm
                   prefillModel={formPrefill.model}
                   prefillMode={formPrefill.mode}
+                  currentUser={currentUser}
                   onOrderCreated={handleDirectOrderCreated}
                   onOpenOrdersDrawer={() => {
                     setDrawerTab('orders');
@@ -918,12 +1283,21 @@ export default function App() {
       {/* Quiet Footer (Extra bottom clearance on mobile for sticky bottom thumb bar) */}
       <footer className="border-t border-slate-200 bg-[#F8FAFC] pt-10 pb-24 md:py-10">
         <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div>
-            <p className="font-display text-base font-bold text-slate-900">Epson Resetters</p>
-            <p className="mt-1 text-xs text-slate-500">
-              Independent Epson Adjustment Programs (KSh {RESETTER_PRICE_KSH}) &amp; AnyDesk Remote
-              Resets (KSh {ANYDESK_RESET_PRICE_KSH})
-            </p>
+          <div className="flex items-center gap-3">
+            <img
+              src={BRAND_LOGO}
+              alt="Reset Epson by Mwash Cyber"
+              className="h-10 w-10 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+            />
+            <div>
+              <p className="font-display text-base font-bold text-slate-900">
+                Epson Resetters · Mwash Cyber
+              </p>
+              <p className="mt-0.5 text-xs text-slate-500">
+                Independent Epson Adjustment Programs (KSh {RESETTER_PRICE_KSH}) &amp; AnyDesk Remote
+                Resets (KSh {ANYDESK_RESET_PRICE_KSH})
+              </p>
+            </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs font-medium text-slate-600">
@@ -947,7 +1321,7 @@ export default function App() {
               }}
               className="hover:text-slate-900 transition-colors"
             >
-              My Downloads ({orders.length})
+              My Products ({accountOrders.length})
             </button>
             {isAdmin ? (
               <button
@@ -997,7 +1371,7 @@ export default function App() {
         initialTab={drawerTab}
         onClose={() => setDrawerOpen(false)}
         cart={cart}
-        orders={orders}
+        orders={accountOrders}
         allResetters={allResetters}
         currentUser={currentUser}
         isAdmin={isAdmin}
@@ -1054,14 +1428,16 @@ export default function App() {
           <button
             type="button"
             onClick={() => {
-              setDrawerTab(cartItemCount > 0 ? 'cart' : orders.length > 0 ? 'orders' : 'cart');
+              setDrawerTab(
+                cartItemCount > 0 ? 'cart' : accountOrders.length > 0 ? 'orders' : 'cart'
+              );
               setDrawerOpen(true);
             }}
             className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-lg text-[11px] font-medium text-slate-700 active:bg-slate-100"
           >
             <ShoppingBag className="h-4 w-4 text-[#003399]" />
             <span className="tabular-nums">
-              {cartItemCount > 0 ? `Cart (${cartItemCount})` : `Orders (${orders.length})`}
+              {cartItemCount > 0 ? `Cart (${cartItemCount})` : `Products (${accountOrders.length})`}
             </span>
           </button>
           <a
@@ -1070,6 +1446,12 @@ export default function App() {
             )}
             target="_blank"
             rel="noopener noreferrer"
+            onClick={() =>
+              void logUserActivity(currentUser, {
+                action: 'whatsapp_chat',
+                details: 'Tapped mobile sticky WhatsApp chat button',
+              })
+            }
             className="flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-lg bg-[#15803D] text-[11px] font-semibold text-white active:bg-[#166534]"
           >
             <MessageCircle className="h-4 w-4" />
@@ -1086,6 +1468,12 @@ export default function App() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Chat with us on WhatsApp"
+        onClick={() =>
+          void logUserActivity(currentUser, {
+            action: 'whatsapp_chat',
+            details: 'Clicked desktop floating WhatsApp chat button',
+          })
+        }
         className="hidden md:inline-flex fixed bottom-5 right-5 z-40 h-11 items-center gap-2 rounded-full bg-[#15803D] px-4 text-sm font-semibold text-white shadow-lg hover:bg-[#166534] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
       >
         <MessageCircle className="h-4 w-4 shrink-0" />

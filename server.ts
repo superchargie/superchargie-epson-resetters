@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
@@ -9,8 +10,10 @@ const __dirname = path.dirname(__filename);
 
 const RESETTER_PRICE_KSH = 300;
 const ANYDESK_RESET_PRICE_KSH = 500;
+const ADMIN_EMAILS = ['martin.mbuco@gmail.com', 'izzlamartin@gmail.com'];
 
 interface IncomingOrderItem {
+  packageId?: string;
   title: string;
   model: string;
   type: 'download' | 'remote';
@@ -27,17 +30,81 @@ interface PaystackInitializeResponse {
   };
 }
 
+interface PaystackMetadataItem {
+  packageId?: string;
+  title?: string;
+  model?: string;
+  type?: 'download' | 'remote';
+  qty?: number;
+  quantity?: number;
+  unitPriceKsh?: number;
+}
+
 interface PaystackVerifyResponse {
   status: boolean;
   message: string;
   data?: {
+    id?: number;
     status: string;
     reference: string;
     amount: number;
     currency: string;
     channel?: string;
     paid_at?: string;
+    created_at?: string;
+    customer?: {
+      email?: string;
+      first_name?: string;
+      last_name?: string;
+      phone?: string;
+    };
+    metadata?: {
+      customer_name?: string;
+      phone?: string;
+      anydesk_id?: string;
+      items?: PaystackMetadataItem[];
+    };
   };
+}
+
+function getFirebaseApiKey(): string {
+  if (process.env.FIREBASE_WEB_API_KEY) {
+    return process.env.FIREBASE_WEB_API_KEY.trim();
+  }
+  try {
+    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    const raw = fs.readFileSync(configPath, 'utf8');
+    const parsed = JSON.parse(raw) as { apiKey?: string };
+    return (parsed.apiKey || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+async function verifyAdminBearerToken(authHeader: string | undefined): Promise<string | null> {
+  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
+  const idToken = authHeader.slice(7).trim();
+  if (!idToken) return null;
+
+  const apiKey = getFirebaseApiKey();
+  if (!apiKey) return null;
+
+  const res = await fetch(
+    `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(apiKey)}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ idToken }),
+    }
+  );
+  if (!res.ok) return null;
+  const data = (await res.json()) as {
+    users?: Array<{ email?: string; emailVerified?: boolean }>;
+  };
+  const user = data.users?.[0];
+  if (!user?.email || !user.emailVerified) return null;
+  if (!ADMIN_EMAILS.includes(user.email.toLowerCase())) return null;
+  return user.email.toLowerCase();
 }
 
 async function startServer() {
@@ -48,17 +115,29 @@ async function startServer() {
 
   // Public Paystack config endpoint (never exposes secret key)
   app.get('/api/paystack/config', (_req, res) => {
-    const publicKey = process.env.PAYSTACK_PUBLIC_KEY || process.env.VITE_PAYSTACK_PUBLIC_KEY || '';
-    const hasSecretKey = Boolean(process.env.PAYSTACK_SECRET_KEY);
+    const publicKey = (
+      process.env.PAYSTACK_PUBLIC_KEY ||
+      process.env.VITE_PAYSTACK_PUBLIC_KEY ||
+      ''
+    ).trim();
+    const hasSecretKey = Boolean((process.env.PAYSTACK_SECRET_KEY || '').trim());
     res.json({
       configured: Boolean(publicKey && hasSecretKey),
+      hasPublicKey: Boolean(publicKey),
+      hasSecretKey,
       publicKey,
     });
   });
 
   // Initialize a real Paystack KES transaction server-side
   app.post('/api/paystack/initialize', async (req, res) => {
-    const secretKey = process.env.PAYSTACK_SECRET_KEY;
+    const secretKey = (process.env.PAYSTACK_SECRET_KEY || '').trim();
+    const publicKey = (
+      process.env.PAYSTACK_PUBLIC_KEY ||
+      process.env.VITE_PAYSTACK_PUBLIC_KEY ||
+      ''
+    ).trim();
+
     if (!secretKey) {
       res.status(503).json({
         error:
@@ -87,11 +166,19 @@ async function startServer() {
 
     // Recompute authoritative total on the server (KSh 300 resetter / KSh 500 AnyDesk)
     let totalKsh = 0;
-    for (const item of items) {
+    const normalizedItems = items.map((item) => {
       const qty = Math.max(1, Math.min(20, Math.floor(Number(item.quantity) || 1)));
       const unitPrice = item.type === 'remote' ? ANYDESK_RESET_PRICE_KSH : RESETTER_PRICE_KSH;
       totalKsh += unitPrice * qty;
-    }
+      return {
+        packageId: String(item.packageId || 'direct-order').slice(0, 60),
+        title: String(item.title || `Epson ${item.model} Resetter`).slice(0, 120),
+        model: String(item.model || 'L3210').slice(0, 30),
+        type: item.type === 'remote' ? ('remote' as const) : ('download' as const),
+        qty,
+        unitPriceKsh: unitPrice,
+      };
+    });
 
     const reference = `EPS-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
     const appUrl = process.env.APP_URL || '';
@@ -109,16 +196,14 @@ async function startServer() {
           currency: 'KES',
           reference,
           channels: ['mobile_money', 'card', 'bank', 'apple_pay'],
-          ...(appUrl ? { callback_url: `${appUrl.replace(/\/$/, '')}/?paystack_ref=${reference}` } : {}),
+          ...(appUrl
+            ? { callback_url: `${appUrl.replace(/\/$/, '')}/?paystack_ref=${reference}` }
+            : {}),
           metadata: {
-            customer_name: customerName || '',
-            phone: phone || '',
-            anydesk_id: anydeskId || '',
-            items: items.map((i) => ({
-              model: i.model,
-              type: i.type,
-              qty: i.quantity,
-            })),
+            customer_name: (customerName || '').trim().slice(0, 100),
+            phone: (phone || '').trim().slice(0, 30),
+            anydesk_id: (anydeskId || '').trim().slice(0, 40),
+            items: normalizedItems,
           },
         }),
       });
@@ -136,6 +221,7 @@ async function startServer() {
         authorizationUrl: payload.data.authorization_url,
         accessCode: payload.data.access_code,
         amountKsh: totalKsh,
+        publicKey,
       });
     } catch {
       res.status(502).json({
@@ -146,14 +232,14 @@ async function startServer() {
 
   // Verify a Paystack transaction server-side
   app.get('/api/paystack/verify/:reference', async (req, res) => {
-    const secretKey = process.env.PAYSTACK_SECRET_KEY;
+    const secretKey = (process.env.PAYSTACK_SECRET_KEY || '').trim();
     if (!secretKey) {
       res.status(503).json({ error: 'Paystack secret key is not configured on the server.' });
       return;
     }
 
     const { reference } = req.params;
-    if (!reference || !/^[A-Za-z0-9_-]{6,80}$/.test(reference)) {
+    if (!reference || !/^[A-Za-z0-9_.-]{6,80}$/.test(reference)) {
       res.status(400).json({ error: 'Invalid transaction reference.' });
       return;
     }
@@ -177,20 +263,110 @@ async function startServer() {
         return;
       }
 
-      const verified = payload.data.status === 'success';
+      const d = payload.data;
+      const meta = d.metadata || {};
+      const cust = d.customer || {};
+      const fallbackName = [cust.first_name, cust.last_name].filter(Boolean).join(' ').trim();
+
+      const verified = d.status === 'success';
       res.json({
         verified,
-        status: payload.data.status,
-        reference: payload.data.reference,
-        amountKsh: Math.round((payload.data.amount || 0) / 100),
-        channel: payload.data.channel || 'paystack',
-        paidAt: payload.data.paid_at || new Date().toISOString(),
+        status: d.status,
+        reference: d.reference,
+        amountKsh: Math.round((d.amount || 0) / 100),
+        currency: d.currency || 'KES',
+        channel: d.channel || 'paystack',
+        paidAt: d.paid_at || d.created_at || new Date().toISOString(),
+        email: cust.email || '',
+        customerName: meta.customer_name || fallbackName || '',
+        phone: meta.phone || cust.phone || '',
+        anydeskId: meta.anydesk_id || '',
+        items: Array.isArray(meta.items) ? meta.items : [],
       });
     } catch {
       res.status(502).json({
         verified: false,
         error: 'Could not verify payment with Paystack.',
       });
+    }
+  });
+
+  // Admin-authenticated endpoint to fetch Paystack transaction ledger for recovering unrecorded orders
+  app.get('/api/paystack/transactions', async (req, res) => {
+    const adminEmail = await verifyAdminBearerToken(req.headers.authorization);
+    if (!adminEmail) {
+      res.status(403).json({ error: 'Admin Google authentication required to fetch Paystack ledger.' });
+      return;
+    }
+
+    const secretKey = (process.env.PAYSTACK_SECRET_KEY || '').trim();
+    if (!secretKey) {
+      res.status(503).json({ error: 'Paystack secret key is not configured on the server.' });
+      return;
+    }
+
+    const perPage = Math.max(10, Math.min(100, Number(req.query.perPage) || 100));
+
+    try {
+      const rawItems: NonNullable<PaystackVerifyResponse['data']>[] = [];
+      for (let page = 1; page <= 3; page += 1) {
+        const response = await fetch(
+          `https://api.paystack.co/transaction?perPage=${perPage}&page=${page}`,
+          {
+            headers: {
+              Authorization: `Bearer ${secretKey}`,
+            },
+          }
+        );
+        const payload = (await response.json()) as {
+          status: boolean;
+          message: string;
+          data?: NonNullable<PaystackVerifyResponse['data']>[];
+        };
+
+        if (!response.ok || !payload.status || !Array.isArray(payload.data)) {
+          if (page === 1) {
+            res.status(400).json({
+              error: payload.message || 'Could not fetch Paystack transaction ledger.',
+            });
+            return;
+          }
+          break;
+        }
+
+        rawItems.push(...payload.data);
+        if (payload.data.length < perPage) break;
+      }
+
+      const ownTransactions = rawItems.filter(
+        (tx) => typeof tx.reference === 'string' && /^EPS-\d+/i.test(tx.reference.trim())
+      );
+
+      const transactions = ownTransactions.map((tx) => {
+        const meta = tx.metadata || {};
+        const cust = tx.customer || {};
+        const fallbackName = [cust.first_name, cust.last_name].filter(Boolean).join(' ').trim();
+        return {
+          id: tx.id ?? 0,
+          reference: tx.reference,
+          status: tx.status,
+          amountKsh: Math.round((tx.amount || 0) / 100),
+          currency: tx.currency || 'KES',
+          channel: tx.channel || 'paystack',
+          paidAt: tx.paid_at || tx.created_at || new Date().toISOString(),
+          createdAt: tx.created_at || new Date().toISOString(),
+          email: cust.email || 'customer@example.com',
+          customerName:
+            meta.customer_name || fallbackName || cust.email?.split('@')[0] || 'Paystack Customer',
+          phone: meta.phone || cust.phone || 'N/A',
+          anydeskId: meta.anydesk_id || '',
+          items: Array.isArray(meta.items) ? meta.items : [],
+        };
+      });
+
+      res.json({ transactions });
+    } catch {
+      res.status(502).json({ error: 'Failed to reach Paystack transaction API.' });
     }
   });
 

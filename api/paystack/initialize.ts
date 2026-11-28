@@ -2,6 +2,7 @@ const RESETTER_PRICE_KSH = 300;
 const ANYDESK_RESET_PRICE_KSH = 500;
 
 interface IncomingOrderItem {
+  packageId?: string;
   title: string;
   model: string;
   type: 'download' | 'remote';
@@ -42,6 +43,12 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   }
 
   const secretKey = (process.env.PAYSTACK_SECRET_KEY || '').trim();
+  const publicKey = (
+    process.env.PAYSTACK_PUBLIC_KEY ||
+    process.env.VITE_PAYSTACK_PUBLIC_KEY ||
+    ''
+  ).trim();
+
   if (!secretKey) {
     res.status(503).json({
       error:
@@ -63,11 +70,19 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   }
 
   let totalKsh = 0;
-  for (const item of items) {
+  const normalizedItems = items.map((item) => {
     const qty = Math.max(1, Math.min(20, Math.floor(Number(item.quantity) || 1)));
     const unitPrice = item.type === 'remote' ? ANYDESK_RESET_PRICE_KSH : RESETTER_PRICE_KSH;
     totalKsh += unitPrice * qty;
-  }
+    return {
+      packageId: String(item.packageId || 'direct-order').slice(0, 60),
+      title: String(item.title || `Epson ${item.model} Resetter`).slice(0, 120),
+      model: String(item.model || 'L3210').slice(0, 30),
+      type: item.type === 'remote' ? ('remote' as const) : ('download' as const),
+      qty,
+      unitPriceKsh: unitPrice,
+    };
+  });
 
   const reference = `EPS-${Date.now()}-${Math.floor(1000 + Math.random() * 9000)}`;
   const hostHeader = req.headers?.host;
@@ -87,16 +102,14 @@ export default async function handler(req: VercelReq, res: VercelRes) {
         currency: 'KES',
         reference,
         channels: ['mobile_money', 'card', 'bank', 'apple_pay'],
-        ...(baseUrl ? { callback_url: `${baseUrl.replace(/\/$/, '')}/?paystack_ref=${reference}` } : {}),
+        ...(baseUrl
+          ? { callback_url: `${baseUrl.replace(/\/$/, '')}/?paystack_ref=${reference}` }
+          : {}),
         metadata: {
-          customer_name: customerName || '',
-          phone: phone || '',
-          anydesk_id: anydeskId || '',
-          items: items.map((i) => ({
-            model: i.model,
-            type: i.type,
-            qty: i.quantity,
-          })),
+          customer_name: (customerName || '').trim().slice(0, 100),
+          phone: (phone || '').trim().slice(0, 30),
+          anydesk_id: (anydeskId || '').trim().slice(0, 40),
+          items: normalizedItems,
         },
       }),
     });
@@ -114,6 +127,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
       authorizationUrl: payload.data.authorization_url,
       accessCode: payload.data.access_code,
       amountKsh: totalKsh,
+      publicKey,
     });
   } catch {
     res.status(502).json({

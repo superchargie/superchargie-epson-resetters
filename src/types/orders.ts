@@ -22,6 +22,9 @@ export interface CompletedOrder {
   anydeskId?: string;
   items: CartItem[];
   totalKsh: number;
+  status?: 'pending' | 'paid' | 'in_progress' | 'completed' | 'cancelled';
+  paymentMethod?: 'paystack' | 'whatsapp';
+  source?: string;
 }
 
 const ORDERS_STORAGE_KEY = 'epson_resetters_orders_v1';
