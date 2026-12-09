@@ -41,7 +41,27 @@ import { onAuthStateChanged, type User } from 'firebase/auth';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { FaqSection } from './components/FaqSection';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
+import { ModelLandingPage } from './components/ModelLandingPage';
+import {
+  BlogArticleView,
+  BlogIndexView,
+  CategoryLandingView,
+  SeoLandingPageView,
+} from './components/SeoPagesViews';
 import { useSeoHead } from './hooks/useSeoHead';
+import {
+  BLOG_ARTICLES,
+  CATEGORY_PAGES,
+  SEO_LANDING_PAGES,
+  findBlogArticleByPath,
+  findCategoryByPath,
+  findLandingPageByPath,
+  findVerifiedModelByQuery,
+  findVerifiedModelBySlug,
+  getAllUniqueVerifiedModels,
+  getModelPath,
+  normalizeTrailingPath,
+} from './data/seoContent';
 import {
   buildWhatsAppChatUrl,
   clearPendingPaystackSnapshot,
@@ -112,6 +132,9 @@ function ImageFrame({
 }
 
 export default function App() {
+  const [currentPath, setCurrentPath] = useState(() =>
+    normalizeTrailingPath(window.location.pathname)
+  );
   const [searchQuery, setSearchQuery] = useState(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('model') ?? '';
@@ -152,7 +175,22 @@ export default function App() {
     return [...brandNewCustom, ...mergedBuiltIn];
   }, [customResetters]);
 
-  useSeoHead(searchQuery, allResetters);
+  const allUniqueModels = useMemo(
+    () => getAllUniqueVerifiedModels(allResetters),
+    [allResetters]
+  );
+
+  useSeoHead(currentPath, searchQuery, allResetters);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setCurrentPath(normalizeTrailingPath(window.location.pathname));
+      const params = new URLSearchParams(window.location.search);
+      setSearchQuery(params.get('model') ?? '');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   useEffect(() => {
     void completeRedirectSignInIfPresent();
@@ -387,16 +425,28 @@ export default function App() {
     return () => unsubResetters();
   }, []);
 
-  const selectModelForSearch = (model: string) => {
-    setSearchQuery(model);
-    setActiveSeries('all');
-    const url = new URL(window.location.href);
-    if (model.trim()) {
-      url.searchParams.set('model', model.trim());
-    } else {
-      url.searchParams.delete('model');
+  const navigateTo = (targetPath: string, hash?: string) => {
+    const cleanTarget = normalizeTrailingPath(targetPath);
+    const fullUrl = hash ? `${cleanTarget}${hash}` : cleanTarget;
+    if (window.location.pathname + window.location.search + window.location.hash !== fullUrl) {
+      window.history.pushState({}, '', fullUrl);
     }
-    window.history.replaceState({}, '', url.toString());
+    setCurrentPath(cleanTarget);
+    if (cleanTarget !== '/') {
+      setSearchQuery('');
+    }
+    if (hash) {
+      const id = hash.replace(/^#/, '');
+      window.setTimeout(() => {
+        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    } else {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const selectModelPage = (model: string) => {
+    const targetPath = getModelPath(model);
     void recordFormSubmission(currentUser, {
       formType: 'catalog_search',
       printerModel: model.trim(),
@@ -404,10 +454,10 @@ export default function App() {
     });
     void logUserActivity(currentUser, {
       action: 'model_select',
-      details: `Selected model ${model.trim()}`,
+      details: `Opened dedicated page for Epson ${model.trim()}`,
       model: model.trim(),
     });
-    scrollToSection('catalog');
+    navigateTo(targetPath);
   };
 
   useEffect(() => {
@@ -486,6 +536,25 @@ export default function App() {
 
   const cartItemCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const completedChecklistCount = Object.values(checkedItems).filter(Boolean).length;
+
+  const activeModelMatch = useMemo(() => {
+    const match = currentPath.match(/^\/epson-([a-z0-9-]+)-resetter\/$/i);
+    if (match) {
+      return findVerifiedModelBySlug(match[1], allResetters);
+    }
+    return null;
+  }, [currentPath, allResetters]);
+
+  const activeCategoryPage = useMemo(() => findCategoryByPath(currentPath), [currentPath]);
+  const activeLandingPage = useMemo(() => findLandingPageByPath(currentPath), [currentPath]);
+  const activeBlogArticle = useMemo(() => findBlogArticleByPath(currentPath), [currentPath]);
+  const isBlogIndex = currentPath === '/blog/';
+  const isHomePage = currentPath === '/';
+
+  const exactSearchedModelEntry = useMemo(
+    () => (searchQuery.trim() ? findVerifiedModelByQuery(searchQuery, allResetters) : null),
+    [searchQuery, allResetters]
+  );
 
   const scrollToSection = (id: string) => {
     const el = document.getElementById(id);
@@ -658,7 +727,11 @@ export default function App() {
       <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 sm:gap-8 px-4 sm:px-6 h-16">
           <a
-            href="#top"
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigateTo('/');
+            }}
             className="flex items-center gap-2.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#003399] rounded-lg"
           >
             <img
@@ -676,28 +749,54 @@ export default function App() {
 
           <nav
             aria-label="Primary navigation"
-            className="hidden md:flex items-center gap-7 text-sm font-medium text-slate-600"
+            className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-600"
           >
             <a
-              href="#catalog"
+              href="/#catalog"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo('/', '#catalog');
+              }}
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
               Catalog
             </a>
             <a
-              href="#diagnostics"
+              href="/epson-model-resetters/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo('/epson-model-resetters/');
+              }}
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Diagnostics
+              Models
             </a>
             <a
-              href="#how-it-works"
+              href="/epson-service-required/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo('/epson-service-required/');
+              }}
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
-              Reset Guide
+              Troubleshooting
+            </a>
+            <a
+              href="/blog/"
+              onClick={(e) => {
+                e.preventDefault();
+                navigateTo('/blog/');
+              }}
+              className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
+            >
+              Guides
             </a>
             <a
               href="#remote-reset"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToSection('remote-reset');
+              }}
               className="hover:text-slate-900 hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0"
             >
               Remote Reset
@@ -753,13 +852,83 @@ export default function App() {
       </header>
 
       <main id="top">
+        {!isHomePage ? (
+          <>
+            {activeModelMatch ? (
+              <ModelLandingPage
+                entry={activeModelMatch}
+                allResetters={allResetters}
+                onNavigate={navigateTo}
+                onAddToCart={handleAddToCart}
+                onBookInForm={handleBookInForm}
+              />
+            ) : activeCategoryPage ? (
+              <CategoryLandingView
+                category={activeCategoryPage}
+                allResetters={allResetters}
+                onNavigate={navigateTo}
+                onAddToCart={handleAddToCart}
+                onBookInForm={handleBookInForm}
+              />
+            ) : activeLandingPage ? (
+              <SeoLandingPageView
+                page={activeLandingPage}
+                allResetters={allResetters}
+                onNavigate={navigateTo}
+                onAddToCart={handleAddToCart}
+                onBookInForm={handleBookInForm}
+              />
+            ) : isBlogIndex ? (
+              <BlogIndexView onNavigate={navigateTo} onBookInForm={handleBookInForm} />
+            ) : activeBlogArticle ? (
+              <BlogArticleView
+                article={activeBlogArticle}
+                onNavigate={navigateTo}
+                onBookInForm={handleBookInForm}
+              />
+            ) : (
+              <section className="mx-auto max-w-4xl px-4 sm:px-6 py-16 text-center space-y-4">
+                <h1 className="font-display text-2xl sm:text-3xl font-bold text-slate-900">
+                  Page Not Found
+                </h1>
+                <p className="text-sm sm:text-base text-slate-600">
+                  The requested Epson printer page was not found. Browse our complete directory of
+                  verified Epson model resetters or return home.
+                </p>
+                <div className="pt-2 flex flex-wrap justify-center gap-3">
+                  <a
+                    href="/"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigateTo('/');
+                    }}
+                    className="rounded-lg bg-[#003399] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#00287A]"
+                  >
+                    Return Home
+                  </a>
+                  <a
+                    href="/epson-model-resetters/"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigateTo('/epson-model-resetters/');
+                    }}
+                    className="rounded-lg border border-slate-300 bg-white px-5 py-2.5 text-sm font-medium text-slate-800 hover:bg-slate-50"
+                  >
+                    Browse All Models
+                  </a>
+                </div>
+              </section>
+            )}
+          </>
+        ) : (
+          <>
         {/* Hero Section */}
         <section className="border-b border-slate-200 bg-white">
           <div className="mx-auto max-w-6xl px-4 sm:px-6 py-8 sm:py-12 lg:py-16">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
               <div className="lg:col-span-6 flex flex-col justify-center">
                 <p className="text-xs font-medium text-slate-500">
-                  Independent Epson Adjustment Program Portal · Instant Downloads
+                  Mwash Cyber · Independent Epson Adjustment Program Portal · Instant Downloads
                 </p>
 
                 <h1
@@ -777,9 +946,9 @@ export default function App() {
                   <span className="font-mono text-xs sm:text-sm text-slate-900">
                     “A printer&apos;s ink pad is at the end of its service life”
                   </span>{' '}
-                  errors across {TOTAL_SUPPORTED_MODELS}+ Epson L-Series, M-Series, Photo, A3, and
+                  errors across {allUniqueModels.length}+ Epson L-Series, M-Series, Photo, A3, and
                   EcoTank models. Every resetter utility is KSh {RESETTER_PRICE_KSH}, or book a live
-                  AnyDesk remote reset for KSh {ANYDESK_RESET_PRICE_KSH}.
+                  AnyDesk remote reset in Kenya for KSh {ANYDESK_RESET_PRICE_KSH}.
                 </p>
 
                 <form
@@ -808,19 +977,22 @@ export default function App() {
 
                 <div className="mt-4 sm:mt-5 flex flex-wrap items-center gap-x-3.5 gap-y-2 text-xs text-slate-500">
                   <span>Popular:</span>
-                  {['L3210', 'L3250', 'L3110', 'L805', 'L1800', 'M200'].map((model) => (
-                    <a
-                      key={model}
-                      href={`/?model=${encodeURIComponent(model)}#catalog`}
-                      onClick={(e) => {
-                        e.preventDefault();
-                        selectModelForSearch(model);
-                      }}
-                      className="py-1 font-mono font-medium text-slate-700 hover:text-[#003399] underline underline-offset-4 transition-colors"
-                    >
-                      {model}
-                    </a>
-                  ))}
+                  {['L3210', 'L3250', 'L3110', 'L805', 'L1800', 'M200'].map((model) => {
+                    const modelPath = getModelPath(model);
+                    return (
+                      <a
+                        key={model}
+                        href={modelPath}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          selectModelPage(model);
+                        }}
+                        className="py-1 font-mono font-medium text-slate-700 hover:text-[#003399] underline underline-offset-4 transition-colors"
+                      >
+                        Epson {model}
+                      </a>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -941,6 +1113,47 @@ export default function App() {
             </div>
           </div>
 
+          {/* Category Quick Links */}
+          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-slate-500">
+            <span>Browse Category Pages:</span>
+            {CATEGORY_PAGES.map((cat) => (
+              <a
+                key={cat.slug}
+                href={cat.path}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo(cat.path);
+                }}
+                className="font-medium text-slate-700 hover:text-[#003399] hover:underline underline-offset-4"
+              >
+                {cat.name}
+              </a>
+            ))}
+          </div>
+
+          {exactSearchedModelEntry && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#003399]/25 bg-[#003399]/[0.04] px-4 py-3 text-xs sm:text-sm">
+              <span className="text-slate-800">
+                Dedicated resetter guide &amp; troubleshooting page available for{' '}
+                <strong className="font-mono text-slate-900">
+                  Epson {exactSearchedModelEntry.model}
+                </strong>
+                .
+              </span>
+              <a
+                href={exactSearchedModelEntry.path}
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo(exactSearchedModelEntry.path);
+                }}
+                className="inline-flex items-center gap-1.5 font-semibold text-[#003399] hover:underline underline-offset-4 whitespace-nowrap"
+              >
+                Open Epson {exactSearchedModelEntry.model} Page
+                <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            </div>
+          )}
+
           {/* Catalog Grid */}
           {filteredCatalog.length === 0 ? (
             <div className="mt-8 rounded-xl border border-slate-200 bg-white p-8 sm:p-10 text-center">
@@ -999,10 +1212,27 @@ export default function App() {
                     </p>
 
                     <div className="mt-3.5 sm:mt-4 border-t border-slate-100 pt-3">
-                      <p className="text-xs text-slate-500 mb-1">Supported Models</p>
-                      <p className="font-mono text-xs leading-relaxed text-slate-800">
-                        {pkg.allSupportedModels.join(' · ')}
+                      <p className="text-xs text-slate-500 mb-1.5">
+                        Supported Models (tap any model for its guide)
                       </p>
+                      <div className="flex flex-wrap gap-x-2.5 gap-y-1 font-mono text-xs leading-relaxed">
+                        {pkg.allSupportedModels.map((model) => {
+                          const modelPath = getModelPath(model);
+                          return (
+                            <a
+                              key={model}
+                              href={modelPath}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                selectModelPage(model);
+                              }}
+                              className="text-slate-800 hover:text-[#003399] hover:underline underline-offset-4 transition-colors"
+                            >
+                              {model}
+                            </a>
+                          );
+                        })}
+                      </div>
                     </div>
                   </div>
 
@@ -1047,35 +1277,45 @@ export default function App() {
             </div>
           )}
 
-          {/* Crawlable Supported Epson Model Index (Compact on Mobile, Full in DOM for SEO) */}
+          {/* Crawlable Supported Epson Model Index (Links to Dedicated SEO Pages) */}
           <div className="mt-10 sm:mt-12 border-t border-slate-200 pt-8">
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-wrap items-center justify-between gap-4">
               <div>
                 <h3 className="text-sm font-semibold text-slate-900">
-                  Direct Model Quick Index ({TOTAL_SUPPORTED_MODELS}+ Supported Epson Resetters)
+                  Direct Model Quick Index ({allUniqueModels.length} Dedicated Epson Model Pages)
                 </h3>
                 <p className="mt-1 text-xs text-slate-500">
-                  Tap any model code to jump straight to its verified Adjustment Program (AdjProg)
-                  package.
+                  Tap any model code to open its dedicated resetter page, instructions, and
+                  download or remote reset option.
                 </p>
               </div>
+              <a
+                href="/epson-model-resetters/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('/epson-model-resetters/');
+                }}
+                className="text-xs font-semibold text-[#003399] hover:underline underline-offset-4"
+              >
+                Full Model Directory
+              </a>
             </div>
             <div
               className={`mt-3.5 flex flex-wrap gap-x-3 gap-y-2 text-xs transition-all ${
                 showAllModelsMobile ? '' : 'max-h-32 overflow-hidden sm:max-h-none'
               }`}
             >
-              {allResetters.flatMap((pkg) => pkg.allSupportedModels).map((model, idx) => (
+              {allUniqueModels.map((entry) => (
                 <a
-                  key={`${model}-${idx}`}
-                  href={`/?model=${encodeURIComponent(model)}#catalog`}
+                  key={entry.slug}
+                  href={entry.path}
                   onClick={(e) => {
                     e.preventDefault();
-                    selectModelForSearch(model);
+                    selectModelPage(entry.model);
                   }}
                   className="font-mono text-slate-600 hover:text-[#003399] hover:underline underline-offset-4 transition-colors"
                 >
-                  Epson {model}
+                  Epson {entry.model}
                 </a>
               ))}
             </div>
@@ -1086,7 +1326,7 @@ export default function App() {
             >
               {showAllModelsMobile
                 ? 'Show fewer models'
-                : `Show all ${TOTAL_SUPPORTED_MODELS}+ supported models`}
+                : `Show all ${allUniqueModels.length} supported models`}
             </button>
           </div>
         </section>
@@ -1214,8 +1454,10 @@ export default function App() {
             </div>
           </div>
         </section>
+          </>
+        )}
 
-        {/* Section 4: Remote Reset via AnyDesk & Direct Booking */}
+        {/* Section 4: Remote Reset via AnyDesk & Direct Booking (Accessible on Home and All Model/SEO Pages) */}
         <section id="remote-reset" className="border-t border-slate-200 bg-white py-16">
           <div className="mx-auto max-w-6xl px-4 sm:px-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-start">
@@ -1276,93 +1518,254 @@ export default function App() {
           </div>
         </section>
 
-        {/* Section 5: Frequently Asked Questions (Matches FAQPage Schema) */}
-        <FaqSection />
+        {/* Section 5: Frequently Asked Questions & Troubleshooting Knowledge Hub */}
+        {isHomePage && (
+          <>
+            <FaqSection />
+            <section className="border-t border-slate-200 bg-white py-14">
+              <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div>
+                    <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+                      Epson Support Guides &amp; Service Resources
+                    </h2>
+                    <p className="mt-1.5 text-sm text-slate-600">
+                      Explore dedicated Mwash Cyber resources for Epson Service Required errors,
+                      waste ink counter resets, Kenya AnyDesk remote help, and model walkthroughs.
+                    </p>
+                  </div>
+                  <a
+                    href="/blog/"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      navigateTo('/blog/');
+                    }}
+                    className="text-xs sm:text-sm font-semibold text-[#003399] hover:underline underline-offset-4"
+                  >
+                    Read All Troubleshooting Articles
+                  </a>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  {SEO_LANDING_PAGES.map((pg) => (
+                    <a
+                      key={pg.slug}
+                      href={pg.path}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateTo(pg.path);
+                      }}
+                      className="rounded-xl border border-slate-200 bg-slate-50/60 p-4 hover:border-[#003399] hover:bg-white transition-colors"
+                    >
+                      <p className="text-sm font-semibold text-slate-900">{pg.h1}</p>
+                      <p className="mt-1.5 text-xs text-slate-600 line-clamp-2">{pg.lead}</p>
+                    </a>
+                  ))}
+                </div>
+
+                <div className="border-t border-slate-100 pt-5">
+                  <p className="text-xs font-semibold text-slate-700 mb-2.5">
+                    Featured Epson Reset &amp; Troubleshooting Articles
+                  </p>
+                  <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-slate-600">
+                    {BLOG_ARTICLES.map((art) => (
+                      <a
+                        key={art.slug}
+                        href={art.path}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          navigateTo(art.path);
+                        }}
+                        className="hover:text-[#003399] hover:underline underline-offset-4"
+                      >
+                        {art.title}
+                      </a>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+          </>
+        )}
       </main>
 
       {/* Quiet Footer (Extra bottom clearance on mobile for sticky bottom thumb bar) */}
       <footer className="border-t border-slate-200 bg-[#F8FAFC] pt-10 pb-24 md:py-10">
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
-          <div className="flex items-center gap-3">
-            <img
-              src={BRAND_LOGO}
-              alt="Reset Epson by Mwash Cyber"
-              className="h-10 w-10 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
-            />
-            <div>
-              <p className="font-display text-base font-bold text-slate-900">
-                Epson Resetters · Mwash Cyber
-              </p>
-              <p className="mt-0.5 text-xs text-slate-500">
-                Independent Epson Adjustment Programs (KSh {RESETTER_PRICE_KSH}) &amp; AnyDesk Remote
-                Resets (KSh {ANYDESK_RESET_PRICE_KSH})
-              </p>
+        <div className="mx-auto max-w-6xl px-4 sm:px-6 space-y-8">
+          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
+            <div className="flex items-center gap-3">
+              <img
+                src={BRAND_LOGO}
+                alt="Reset Epson by Mwash Cyber"
+                className="h-10 w-10 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
+              />
+              <div>
+                <p className="font-display text-base font-bold text-slate-900">
+                  Epson Resetters · Mwash Cyber
+                </p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Independent Epson Adjustment Programs (KSh {RESETTER_PRICE_KSH}) &amp; AnyDesk Remote
+                  Resets in Kenya (KSh {ANYDESK_RESET_PRICE_KSH})
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs font-medium text-slate-600">
+              <a
+                href="/#catalog"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('/', '#catalog');
+                }}
+                className="hover:text-slate-900 transition-colors"
+              >
+                Catalog
+              </a>
+              <a
+                href="/epson-model-resetters/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('/epson-model-resetters/');
+                }}
+                className="hover:text-slate-900 transition-colors"
+              >
+                All Models
+              </a>
+              <a
+                href="/epson-reset-service-kenya/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('/epson-reset-service-kenya/');
+                }}
+                className="hover:text-slate-900 transition-colors"
+              >
+                Kenya Reset Service
+              </a>
+              <a
+                href="/blog/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  navigateTo('/blog/');
+                }}
+                className="hover:text-slate-900 transition-colors"
+              >
+                Blog Guides
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerTab('orders');
+                  setDrawerOpen(true);
+                }}
+                className="hover:text-slate-900 transition-colors"
+              >
+                My Products ({accountOrders.length})
+              </button>
+              {isAdmin ? (
+                <button
+                  type="button"
+                  onClick={() => setAdminOpen(true)}
+                  className="font-semibold text-[#003399] hover:underline transition-colors"
+                >
+                  Admin Console
+                </button>
+              ) : currentUser ? (
+                <button
+                  type="button"
+                  onClick={() => void handleSignOut()}
+                  className="hover:text-slate-900 transition-colors"
+                >
+                  Sign Out ({currentUser.email})
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => void handleSignIn()}
+                  className="hover:text-slate-900 transition-colors"
+                >
+                  Admin / Customer Sign In
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-xs font-medium text-slate-600">
-            <a href="#catalog" className="hover:text-slate-900 transition-colors">
-              Catalog
-            </a>
-            <a href="#diagnostics" className="hover:text-slate-900 transition-colors">
-              Diagnostics
-            </a>
-            <a href="#how-it-works" className="hover:text-slate-900 transition-colors">
-              Reset Guide
-            </a>
-            <a href="#remote-reset" className="hover:text-slate-900 transition-colors">
-              Remote Reset
-            </a>
-            <button
-              type="button"
-              onClick={() => {
-                setDrawerTab('orders');
-                setDrawerOpen(true);
-              }}
-              className="hover:text-slate-900 transition-colors"
-            >
-              My Products ({accountOrders.length})
-            </button>
-            {isAdmin ? (
-              <button
-                type="button"
-                onClick={() => setAdminOpen(true)}
-                className="font-semibold text-[#003399] hover:underline transition-colors"
-              >
-                Admin Console
-              </button>
-            ) : currentUser ? (
-              <button
-                type="button"
-                onClick={() => void handleSignOut()}
-                className="hover:text-slate-900 transition-colors"
-              >
-                Sign Out ({currentUser.email})
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void handleSignIn()}
-                className="hover:text-slate-900 transition-colors"
-              >
-                Admin / Customer Sign In
-              </button>
-            )}
-          </div>
-        </div>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 border-t border-slate-200/80 pt-6 text-xs text-slate-600">
+            <div>
+              <p className="font-semibold text-slate-900 mb-2">Printer Series</p>
+              <ul className="space-y-1.5">
+                {CATEGORY_PAGES.map((c) => (
+                  <li key={c.slug}>
+                    <a
+                      href={c.path}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateTo(c.path);
+                      }}
+                      className="hover:text-[#003399] hover:underline"
+                    >
+                      {c.name}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
 
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 mt-6 pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
-          <p>
-            Epson and EcoTank are trademarks of Seiko Epson Corporation. Independent printer
-            maintenance utility storefront.
-          </p>
-          <p className="tabular-nums">© {new Date().getFullYear()} Epson Resetters</p>
+            <div>
+              <p className="font-semibold text-slate-900 mb-2">Epson Error &amp; Software Guides</p>
+              <ul className="space-y-1.5">
+                {SEO_LANDING_PAGES.slice(0, 4).map((p) => (
+                  <li key={p.slug}>
+                    <a
+                      href={p.path}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateTo(p.path);
+                      }}
+                      className="hover:text-[#003399] hover:underline"
+                    >
+                      {p.h1}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div>
+              <p className="font-semibold text-slate-900 mb-2">Popular Epson Models</p>
+              <div className="flex flex-wrap gap-x-3 gap-y-1.5 font-mono">
+                {['L3210', 'L3250', 'L3110', 'L3150', 'L4160', 'L5190', 'L805', 'L1800', 'M200', 'ET-2720'].map(
+                  (m) => (
+                    <a
+                      key={m}
+                      href={getModelPath(m)}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        navigateTo(getModelPath(m));
+                      }}
+                      className="hover:text-[#003399] hover:underline"
+                    >
+                      Epson {m}
+                    </a>
+                  )
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="pt-4 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
+            <p>
+              Epson and EcoTank are trademarks of Seiko Epson Corporation. Independent printer
+              maintenance utility storefront by Mwash Cyber.
+            </p>
+            <p className="tabular-nums">© {new Date().getFullYear()} Mwash Cyber · Epson Resetters</p>
+          </div>
         </div>
       </footer>
 
       <ResetterModal
         pkg={selectedPackage}
         onClose={() => setSelectedPackage(null)}
+        onNavigate={navigateTo}
         onAddToCart={handleAddToCart}
       />
 

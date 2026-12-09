@@ -1,15 +1,17 @@
 import { useEffect, useState } from 'react';
-import { Monitor, Download, X, ShoppingBag, ArrowRight } from 'lucide-react';
+import { Monitor, Download, X, ShoppingBag, ArrowRight, ExternalLink } from 'lucide-react';
 import { type ResetterPackage } from '../data/epsonResetters';
+import { getModelPath } from '../data/seoContent';
 import { type OrderItemType } from '../types/orders';
 
 interface ResetterModalProps {
   pkg: ResetterPackage | null;
   onClose: () => void;
+  onNavigate?: (path: string) => void;
   onAddToCart: (pkg: ResetterPackage, model: string, type: OrderItemType, openDrawer: boolean) => void;
 }
 
-export function ResetterModal({ pkg, onClose, onAddToCart }: ResetterModalProps) {
+export function ResetterModal({ pkg, onClose, onNavigate, onAddToCart }: ResetterModalProps) {
   const [selectedModel, setSelectedModel] = useState<string>('');
   const [mode, setMode] = useState<OrderItemType>('download');
 
@@ -32,6 +34,7 @@ export function ResetterModal({ pkg, onClose, onAddToCart }: ResetterModalProps)
   if (!pkg) return null;
 
   const activePrice = mode === 'download' ? pkg.priceKsh : pkg.remoteResetKsh;
+  const selectedModelPath = selectedModel ? getModelPath(selectedModel) : '/epson-model-resetters/';
 
   return (
     <div
@@ -71,9 +74,27 @@ export function ResetterModal({ pkg, onClose, onAddToCart }: ResetterModalProps)
           <p className="text-sm sm:text-[15px] leading-relaxed text-slate-600">{pkg.notes}</p>
 
           <div>
-            <p className="text-sm font-semibold text-slate-900 mb-2.5">
-              Select your exact printer model
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+              <p className="text-sm font-semibold text-slate-900">
+                Select your exact printer model
+              </p>
+              {selectedModel && (
+                <a
+                  href={selectedModelPath}
+                  onClick={(e) => {
+                    if (onNavigate) {
+                      e.preventDefault();
+                      onNavigate(selectedModelPath);
+                      onClose();
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-[#003399] hover:underline underline-offset-4"
+                >
+                  Open Epson {selectedModel} Guide Page
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
+            </div>
             <div className="flex flex-wrap gap-2">
               {pkg.allSupportedModels.map((model) => {
                 const isSelected = selectedModel === model;

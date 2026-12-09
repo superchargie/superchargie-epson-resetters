@@ -4,6 +4,13 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { createServer as createViteServer } from 'vite';
+import { RESETTER_CATALOG } from './src/data/epsonResetters.ts';
+import { resolveRouteSeo } from './src/lib/seoMetadata.ts';
+import { injectSeoIntoHtml } from './src/lib/htmlPrerender.ts';
+import {
+  buildSitemapXml,
+  fetchLiveFirestoreExtraModels,
+} from './src/lib/sitemapGenerator.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -65,6 +72,19 @@ interface PaystackVerifyResponse {
       items?: PaystackMetadataItem[];
     };
   };
+}
+
+function readFirebaseProjectInfo(): { projectId?: string; firestoreDatabaseId?: string } {
+  try {
+    const configPath = path.resolve(__dirname, 'firebase-applet-config.json');
+    if (!fs.existsSync(configPath)) return {};
+    return JSON.parse(fs.readFileSync(configPath, 'utf8')) as {
+      projectId?: string;
+      firestoreDatabaseId?: string;
+    };
+  } catch {
+    return {};
+  }
 }
 
 function getFirebaseApiKey(): string {
@@ -370,18 +390,65 @@ async function startServer() {
     }
   });
 
-  // Mount Vite middleware in development or serve built dist/ in production
+  // Dynamic XML Sitemap route
+  app.get('/sitemap.xml', async (_req, res) => {
+    const fbConfig = readFirebaseProjectInfo();
+    const extraModels = await fetchLiveFirestoreExtraModels(fbConfig);
+    const xml = buildSitemapXml(extraModels);
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, max-age=3600');
+    res.status(200).send(xml);
+  });
+
+  // Mount Vite middleware in development or serve prerendered dist/ in production
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
-      appType: 'spa',
+      appType: 'custom',
     });
     app.use(vite.middlewares);
+
+    app.use('*', async (req, res, next) => {
+      const reqPath = req.originalUrl.split('?')[0];
+      if (
+        req.method !== 'GET' ||
+        reqPath.startsWith('/api/') ||
+        reqPath.startsWith('/@') ||
+        reqPath.startsWith('/node_modules/') ||
+        /\.[a-z0-9]{1,8}$/i.test(reqPath)
+      ) {
+        return next();
+      }
+
+      try {
+        const indexHtml = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf8');
+        const transformed = await vite.transformIndexHtml(req.originalUrl, indexHtml);
+        const parsedUrl = new URL(req.originalUrl, 'http://localhost');
+        const resolved = resolveRouteSeo(parsedUrl.pathname, parsedUrl.search, RESETTER_CATALOG);
+        const finalHtml = injectSeoIntoHtml(transformed, resolved);
+        res.status(resolved.statusCode).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(finalHtml);
+      } catch (err) {
+        vite.ssrFixStacktrace(err as Error);
+        next(err);
+      }
+    });
   } else {
     const distPath = path.resolve(__dirname, 'dist');
-    app.use(express.static(distPath));
-    app.get('*', (_req, res) => {
-      res.sendFile(path.join(distPath, 'index.html'));
+    const baseTemplateHtml = fs.existsSync(path.join(distPath, 'index.html'))
+      ? fs.readFileSync(path.join(distPath, 'index.html'), 'utf8')
+      : '';
+
+    app.use(express.static(distPath, { index: false }));
+
+    app.get('*', (req, res) => {
+      const parsedUrl = new URL(req.originalUrl, 'http://localhost');
+      const resolved = resolveRouteSeo(parsedUrl.pathname, parsedUrl.search, RESETTER_CATALOG);
+      if (!baseTemplateHtml) {
+        res.status(404).send('Build output not found.');
+        return;
+      }
+      const html = injectSeoIntoHtml(baseTemplateHtml, resolved);
+      res.status(resolved.statusCode).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(html);
     });
   }
 
