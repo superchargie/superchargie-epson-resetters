@@ -421,6 +421,18 @@ async function startServer() {
       }
 
       try {
+        if (
+          reqPath !== '/' &&
+          !reqPath.endsWith('/') &&
+          !/\.[a-z0-9]{1,8}$/i.test(reqPath)
+        ) {
+          const parsedUrl = new URL(req.originalUrl, 'http://localhost');
+          const resolvedCheck = resolveRouteSeo(`${reqPath}/`, parsedUrl.search, RESETTER_CATALOG);
+          if (resolvedCheck.statusCode === 200) {
+            res.redirect(301, `${reqPath}/${parsedUrl.search}`);
+            return;
+          }
+        }
         const indexHtml = fs.readFileSync(path.resolve(__dirname, 'index.html'), 'utf8');
         const transformed = await vite.transformIndexHtml(req.originalUrl, indexHtml);
         const parsedUrl = new URL(req.originalUrl, 'http://localhost');
@@ -442,6 +454,21 @@ async function startServer() {
 
     app.get('*', (req, res) => {
       const parsedUrl = new URL(req.originalUrl, 'http://localhost');
+      if (
+        parsedUrl.pathname !== '/' &&
+        !parsedUrl.pathname.endsWith('/') &&
+        !/\.[a-z0-9]{1,8}$/i.test(parsedUrl.pathname)
+      ) {
+        const resolvedCheck = resolveRouteSeo(
+          `${parsedUrl.pathname}/`,
+          parsedUrl.search,
+          RESETTER_CATALOG
+        );
+        if (resolvedCheck.statusCode === 200) {
+          res.redirect(301, `${parsedUrl.pathname}/${parsedUrl.search}`);
+          return;
+        }
+      }
       const resolved = resolveRouteSeo(parsedUrl.pathname, parsedUrl.search, RESETTER_CATALOG);
       if (!baseTemplateHtml) {
         res.status(404).send('Build output not found.');

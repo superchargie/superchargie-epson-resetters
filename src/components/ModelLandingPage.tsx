@@ -132,6 +132,56 @@ export function ModelLandingPage({
             </div>
           </section>
 
+          {/* Error Signals & Reset Comparison */}
+          <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-4">
+            <h2 className="text-lg font-bold tracking-tight text-slate-900">
+              Epson {model} Self-Service AdjProg vs. Remote AnyDesk Reset
+            </h2>
+            <p className="text-xs sm:text-sm leading-relaxed text-slate-600">
+              {data.hasLcdDisplay
+                ? `On the Epson ${model} control panel, a 100% waste ink lockout usually displays Error E-11 or "A printer's ink pad is at the end of its service life". Both options below reset that EEPROM counter cleanly back to 0%.`
+                : `Because the Epson ${model} has no LCD screen, a full waste ink counter shows as alternating Ink Drop and Paper red lights while the Power light remains solid. Choose self-service software or live AnyDesk assistance below.`}
+            </p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 text-slate-500">
+                    <th className="py-2 pr-3 font-medium">Option</th>
+                    <th className="py-2 px-3 font-medium">Self-Service AdjProg</th>
+                    <th className="py-2 pl-3 font-medium">AnyDesk Remote Reset</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 text-slate-700">
+                  <tr>
+                    <td className="py-2.5 pr-3 font-medium text-slate-900">Price</td>
+                    <td className="py-2.5 px-3 font-mono font-semibold text-[#003399]">
+                      KSh {pkg.priceKsh}
+                    </td>
+                    <td className="py-2.5 pl-3 font-mono font-semibold text-slate-900">
+                      KSh {pkg.remoteResetKsh}
+                    </td>
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 pr-3 font-medium text-slate-900">How It Runs</td>
+                    <td className="py-2.5 px-3">Download ZIP + PDF guide &amp; run on Windows</td>
+                    <td className="py-2.5 pl-3">Mwash Cyber technician resets live via AnyDesk</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 pr-3 font-medium text-slate-900">Reuse Limit</td>
+                    <td className="py-2.5 px-3">Unlimited offline resets on Windows</td>
+                    <td className="py-2.5 pl-3">Complete single-session unlock &amp; check</td>
+                  </tr>
+                  <tr>
+                    <td className="py-2.5 pr-3 font-medium text-slate-900">Requirement</td>
+                    <td className="py-2.5 px-3" colSpan={2}>
+                      {pkg.osSupport} + Direct USB 2.0 Printer Cable (No Wi-Fi)
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
           {/* Step-by-Step Instructions */}
           <section className="space-y-4">
             <h2 className="text-xl font-bold tracking-tight text-slate-900">
@@ -177,14 +227,24 @@ export function ModelLandingPage({
                 Full Service Required Guide
               </a>
               <a
-                href="/epson-waste-ink-pad-reset/"
+                href="/blog/fix-epson-adjprog-communication-error-21000068/"
                 onClick={(e) => {
                   e.preventDefault();
-                  onNavigate('/epson-waste-ink-pad-reset/');
+                  onNavigate('/blog/fix-epson-adjprog-communication-error-21000068/');
                 }}
                 className="hover:underline underline-offset-4"
               >
-                Waste Ink Counter Instructions
+                Fix Error 21000068
+              </a>
+              <a
+                href="/blog/epson-error-e-11-ink-pad-end-of-service-life/"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate('/blog/epson-error-e-11-ink-pad-end-of-service-life/');
+                }}
+                className="hover:underline underline-offset-4"
+              >
+                Epson Error E-11 Guide
               </a>
               <a
                 href="/epson-printer-troubleshooting/"

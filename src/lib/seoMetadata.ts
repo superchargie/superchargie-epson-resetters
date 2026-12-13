@@ -72,6 +72,13 @@ function buildOrganizationSchema() {
       url: `${SITE_URL}${BRAND_LOGO_PATH}`,
     },
     telephone: WHATSAPP_NUMBER,
+    contactPoint: {
+      '@type': 'ContactPoint',
+      telephone: WHATSAPP_NUMBER,
+      contactType: 'customer service',
+      areaServed: ['KE', 'Worldwide'],
+      availableLanguage: ['English', 'Swahili'],
+    },
     areaServed: [
       { '@type': 'Country', name: 'Kenya' },
       { '@type': 'Place', name: 'Worldwide Digital Download' },
@@ -168,8 +175,8 @@ export function resolveRouteSeo(
 
   // 1. Homepage
   if (pathname === '/') {
-    const title = 'Epson Resetters – Working AdjProg (KSh 300) & Remote Reset | Mwash Cyber';
-    const description = `Download verified Epson Adjustment Program (AdjProg) resetters + PDF guide for L3210, L3110, L3250, L805 & ${TOTAL_SUPPORTED_MODELS}+ models at KSh ${RESETTER_PRICE_KSH}, or book AnyDesk remote reset in Kenya at KSh ${ANYDESK_RESET_PRICE_KSH}.`;
+    const title = 'Epson Resetter & AdjProg Download (KSh 300) | Mwash Cyber';
+    const description = `Download verified Epson Adjustment Program (AdjProg) resetters for L3210, L3110, L3250, L805 & ${TOTAL_SUPPORTED_MODELS}+ models (KSh ${RESETTER_PRICE_KSH}) or book AnyDesk remote reset (KSh ${ANYDESK_RESET_PRICE_KSH}).`;
     const canonicalUrl = `${SITE_URL}/`;
     const allModels = getAllUniqueVerifiedModels(catalog);
 
@@ -180,6 +187,7 @@ export function resolveRouteSeo(
         {
           '@type': 'WebSite',
           name: 'Reset Epson – Mwash Cyber',
+          alternateName: ['Mwash Cyber Epson Resetters', 'Reset Epson Kenya'],
           url: canonicalUrl,
           publisher: { '@id': `${SITE_URL}/#organization` },
           description,
@@ -202,11 +210,21 @@ export function resolveRouteSeo(
             { '@type': 'Place', name: 'Worldwide Digital Download' },
           ],
         },
+        {
+          '@type': 'ItemList',
+          name: 'Verified Epson Adjustment Program Resetter Series',
+          numberOfItems: CATEGORY_PAGES.length,
+          itemListElement: CATEGORY_PAGES.map((cat, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: cat.name,
+            url: `${SITE_URL}${cat.path}`,
+          })),
+        },
       ],
     };
 
     const modelsLinks = allModels
-      .slice(0, 60)
       .map(
         (m) =>
           `<a href="${escapeHtml(m.path)}" style="margin-right:10px;display:inline-block;">Epson ${escapeHtml(
@@ -221,6 +239,10 @@ export function resolveRouteSeo(
 
     const guidesLinks = SEO_LANDING_PAGES.map(
       (p) => `<li><a href="${escapeHtml(p.path)}">${escapeHtml(p.h1)}</a></li>`
+    ).join('');
+
+    const articlesLinks = BLOG_ARTICLES.map(
+      (a) => `<li><a href="${escapeHtml(a.path)}">${escapeHtml(a.h1)}</a></li>`
     ).join('');
 
     return {
@@ -239,12 +261,22 @@ export function resolveRouteSeo(
         lead: description,
         breadcrumbs: [{ name: 'Home', path: '/' }],
         bodyHtml: `
-          <h2>Epson Resetter Categories</h2>
-          <ul>${categoriesLinks}</ul>
-          <h2>Epson Guides &amp; Services</h2>
-          <ul>${guidesLinks}</ul>
-          <h2>Popular Supported Epson Model Pages</h2>
-          <p>${modelsLinks}</p>
+          <section>
+            <h2>Epson Resetter Categories</h2>
+            <ul>${categoriesLinks}</ul>
+          </section>
+          <section>
+            <h2>Epson Guides &amp; Services</h2>
+            <ul>${guidesLinks}</ul>
+          </section>
+          <section>
+            <h2>Epson Troubleshooting Articles</h2>
+            <ul>${articlesLinks}</ul>
+          </section>
+          <section>
+            <h2>All Supported Epson Printer Model Pages (${allModels.length})</h2>
+            <p>${modelsLinks}</p>
+          </section>
         `,
       }),
     };
@@ -281,6 +313,17 @@ export function resolveRouteSeo(
           description: category.description,
           publisher: { '@id': `${SITE_URL}/#organization` },
         },
+        {
+          '@type': 'ItemList',
+          name: `Supported ${category.name} Models`,
+          numberOfItems: categoryModels.length,
+          itemListElement: categoryModels.slice(0, 50).map((m, idx) => ({
+            '@type': 'ListItem',
+            position: idx + 1,
+            name: `Epson ${m.model} Resetter`,
+            url: `${SITE_URL}${m.path}`,
+          })),
+        },
       ],
     };
 
@@ -312,6 +355,9 @@ export function resolveRouteSeo(
               .join('')}
           </ul>
         `,
+        linksHtml: `<h3>Recommended Troubleshooting Guides</h3><ul>${category.recommendedGuides
+          .map((g) => `<li><a href="${escapeHtml(g.path)}">${escapeHtml(g.title)}</a></li>`)
+          .join('')}</ul>`,
       }),
     };
   }
@@ -334,7 +380,8 @@ export function resolveRouteSeo(
         '@type': 'SoftwareApplication',
         name: landing.h1,
         applicationCategory: 'UtilitiesApplication',
-        operatingSystem: 'Windows 7, Windows 10, Windows 11',
+        operatingSystem: 'Windows 7, Windows 8, Windows 10, Windows 11',
+        softwareRequirements: 'Direct USB 2.0 connection and official Epson printer driver',
         url: `${SITE_URL}${landing.path}`,
         description: landing.description,
         publisher: { '@id': `${SITE_URL}/#organization` },
@@ -342,6 +389,7 @@ export function resolveRouteSeo(
           '@type': 'Offer',
           price: String(RESETTER_PRICE_KSH),
           priceCurrency: 'KES',
+          priceValidUntil: '2027-12-31',
           availability: 'https://schema.org/InStock',
         },
       });
@@ -353,11 +401,15 @@ export function resolveRouteSeo(
         provider: { '@id': `${SITE_URL}/#organization` },
         url: `${SITE_URL}${landing.path}`,
         description: landing.description,
-        areaServed: { '@type': 'Country', name: 'Kenya' },
+        areaServed: [
+          { '@type': 'Country', name: 'Kenya' },
+          { '@type': 'City', name: 'Nairobi' },
+        ],
         offers: {
           '@type': 'Offer',
           price: String(ANYDESK_RESET_PRICE_KSH),
           priceCurrency: 'KES',
+          priceValidUntil: '2027-12-31',
           availability: 'https://schema.org/InStock',
         },
       });
@@ -375,6 +427,12 @@ export function resolveRouteSeo(
           }</section>`
       )
       .join('');
+
+    const faqsHtml = `<section><h2>Frequently Asked Questions</h2>${landing.faqs
+      .map(
+        (f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`
+      )
+      .join('')}</section>`;
 
     const modelDirectoryHtml =
       landing.slug === 'epson-model-resetters'
@@ -412,7 +470,7 @@ export function resolveRouteSeo(
         kicker: landing.kicker,
         lead: landing.lead,
         breadcrumbs,
-        bodyHtml: `${sectionsHtml}${modelDirectoryHtml}`,
+        bodyHtml: `${sectionsHtml}${modelDirectoryHtml}${faqsHtml}`,
         linksHtml: `<h3>Related Mwash Cyber Guides</h3><ul>${landing.relatedLinks
           .map((l) => `<li><a href="${escapeHtml(l.path)}">${escapeHtml(l.label)}</a></li>`)
           .join('')}</ul>`,
@@ -428,7 +486,7 @@ export function resolveRouteSeo(
     ];
     const title = 'Epson Printer Reset & Troubleshooting Guides | Mwash Cyber Blog';
     const description =
-      'Step-by-step guides on fixing Epson Service Required errors, resetting waste ink pad counters, decoding blinking red lights, and using Epson Adjustment Programs.';
+      'Step-by-step guides on fixing Epson Service Required errors, Error E-11, blinking red lights, waste ink pad counters & Adjustment Programs.';
     return {
       kind: 'blog-index',
       statusCode: 200,
@@ -449,6 +507,13 @@ export function resolveRouteSeo(
             url: `${SITE_URL}/blog/`,
             publisher: { '@id': `${SITE_URL}/#organization` },
             description,
+            blogPost: BLOG_ARTICLES.map((a) => ({
+              '@type': 'BlogPosting',
+              headline: a.h1,
+              url: `${SITE_URL}${a.path}`,
+              datePublished: a.publishedDate,
+              dateModified: a.updatedDate,
+            })),
           },
         ],
       },
@@ -475,6 +540,14 @@ export function resolveRouteSeo(
       { name: 'Blog', path: '/blog/' },
       { name: article.title, path: article.path },
     ];
+    const wordCount = article.sections.reduce(
+      (sum, s) =>
+        sum +
+        s.heading.split(/\s+/).length +
+        s.paragraphs.join(' ').split(/\s+/).filter(Boolean).length,
+      article.h1.split(/\s+/).length
+    );
+
     const jsonLd = {
       '@context': 'https://schema.org',
       '@graph': [
@@ -485,6 +558,9 @@ export function resolveRouteSeo(
           '@type': 'Article',
           headline: article.h1,
           description: article.description,
+          articleSection: article.category,
+          inLanguage: 'en',
+          wordCount,
           datePublished: article.publishedDate,
           dateModified: article.updatedDate,
           author: { '@id': `${SITE_URL}/#organization` },
@@ -494,6 +570,12 @@ export function resolveRouteSeo(
         },
       ],
     };
+
+    const articleFaqsHtml = `<section><h2>Frequently Asked Questions</h2>${article.faqs
+      .map(
+        (f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`
+      )
+      .join('')}</section>`;
 
     return {
       kind: 'blog-article',
@@ -524,7 +606,7 @@ export function resolveRouteSeo(
                 m
               )} Resetter</a>`
           )
-          .join(' ')}</p></section>`,
+          .join(' ')}</p></section>${articleFaqsHtml}`,
         linksHtml: `<h3>Related Guides &amp; Services</h3><ul>${article.relatedLinks
           .map((l) => `<li><a href="${escapeHtml(l.path)}">${escapeHtml(l.label)}</a></li>`)
           .join('')}</ul>`,
@@ -579,10 +661,29 @@ function resolveModelSeo(
       buildBreadcrumbSchema(breadcrumbs),
       buildFaqSchema(data.faqs),
       {
+        '@type': 'HowTo',
+        name: `How to Reset Epson ${entry.model} Waste Ink Pad Counter`,
+        description: `Step-by-step instructions to reset Service Required and waste ink pad counters on an Epson ${entry.model} printer using ${pkg.title}.`,
+        totalTime: 'PT3M',
+        tool: [
+          { '@type': 'HowToTool', name: `${pkg.osSupport} PC` },
+          { '@type': 'HowToTool', name: 'Direct USB 2.0 Printer Cable' },
+          { '@type': 'HowToTool', name: `${pkg.title} (AdjProg.exe)` },
+        ],
+        step: data.usageSteps.map((stepText, idx) => ({
+          '@type': 'HowToStep',
+          position: idx + 1,
+          name: `Step ${idx + 1}`,
+          text: stepText,
+        })),
+      },
+      {
         '@type': 'SoftwareApplication',
         name: `Epson ${entry.model} Adjustment Program (AdjProg)`,
         applicationCategory: 'UtilitiesApplication',
         operatingSystem: pkg.osSupport,
+        softwareRequirements: `${pkg.connection}, ${pkg.osSupport}, official Epson printer driver`,
+        featureList: pkg.countersSupported.join(', '),
         url: data.canonicalUrl,
         description: data.description,
         publisher: { '@id': `${SITE_URL}/#organization` },
@@ -590,6 +691,7 @@ function resolveModelSeo(
           '@type': 'Offer',
           price: String(pkg.priceKsh),
           priceCurrency: 'KES',
+          priceValidUntil: '2027-12-31',
           availability: 'https://schema.org/InStock',
           url: data.canonicalUrl,
         },
@@ -597,6 +699,9 @@ function resolveModelSeo(
       {
         '@type': 'Product',
         name: `Epson ${entry.model} Waste Ink Pad Resetter (AdjProg)`,
+        image: BRAND_HERO_IMAGE,
+        sku: `MWASH-EPSON-${entry.slug.toUpperCase()}`,
+        mpn: entry.model,
         description: data.description,
         brand: { '@type': 'Brand', name: 'Mwash Cyber' },
         category: data.categoryMeta.name,
@@ -605,6 +710,7 @@ function resolveModelSeo(
           '@type': 'Offer',
           price: String(pkg.priceKsh),
           priceCurrency: 'KES',
+          priceValidUntil: '2027-12-31',
           availability: 'https://schema.org/InStock',
           url: data.canonicalUrl,
           seller: { '@id': `${SITE_URL}/#organization` },
@@ -630,21 +736,35 @@ function resolveModelSeo(
       breadcrumbs,
       bodyHtml: `
         <section>
-          <h2>Compatible Epson ${escapeHtml(entry.model)} Adjustment Program Overview</h2>
+          <h2>Compatible Epson ${escapeHtml(entry.model)} Adjustment Program Details</h2>
           <p>${escapeHtml(pkg.notes)}</p>
-          <p><strong>Service Required Symptom:</strong> ${escapeHtml(data.symptomSummary)}</p>
-          <p><strong>Supported Counters:</strong> ${escapeHtml(pkg.countersSupported.join(', '))}</p>
+          <ul>
+            <li><strong>Matched Package:</strong> ${escapeHtml(pkg.title)}</li>
+            <li><strong>Operating System:</strong> ${escapeHtml(pkg.osSupport)}</li>
+            <li><strong>Connection Required:</strong> ${escapeHtml(pkg.connection)} (USB Cable)</li>
+            <li><strong>Supported Counters:</strong> ${escapeHtml(pkg.countersSupported.join(', '))}</li>
+            <li><strong>Typical Error Symptom:</strong> ${escapeHtml(data.symptomSummary)}</li>
+            <li><strong>Download &amp; Service Options:</strong> Self-service AdjProg + PDF Guide (KSh ${pkg.priceKsh}) or Live AnyDesk Remote Reset (KSh ${pkg.remoteResetKsh})</li>
+          </ul>
         </section>
         <section>
-          <h2>How to Reset Epson ${escapeHtml(entry.model)}</h2>
+          <h2>How to Reset Epson ${escapeHtml(entry.model)} Waste Ink Pad Counter</h2>
           <ol>${data.usageSteps.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ol>
         </section>
         <section>
-          <h2>Epson ${escapeHtml(entry.model)} Troubleshooting Notes</h2>
+          <h2>Epson ${escapeHtml(entry.model)} Service Required Troubleshooting</h2>
           <ul>${data.troubleshootingTips.map((t) => `<li>${escapeHtml(t)}</li>`).join('')}</ul>
         </section>
         <section>
-          <h2>Related Supported Epson Models</h2>
+          <h2>Epson ${escapeHtml(entry.model)} Frequently Asked Questions</h2>
+          ${data.faqs
+            .map(
+              (f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`
+            )
+            .join('')}
+        </section>
+        <section>
+          <h2>Related Verified Epson Models</h2>
           <p>${data.relatedModels
             .map(
               (m) =>
@@ -660,6 +780,7 @@ function resolveModelSeo(
         <li><a href="/epson-service-required/">Fix Epson Service Required Error</a></li>
         <li><a href="/epson-waste-ink-pad-reset/">Waste Ink Pad Counter Reset</a></li>
         <li><a href="/epson-reset-service-kenya/">Epson Reset Service Kenya (AnyDesk)</a></li>
+        <li><a href="/epson-model-resetters/">Browse All Supported Epson Models</a></li>
       </ul>`,
     }),
   };
