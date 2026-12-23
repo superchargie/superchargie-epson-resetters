@@ -6,13 +6,13 @@ import {
   type ResetterSeries,
 } from './epsonResetters.ts';
 
-export const SITE_URL = 'https://resetepson.mwashcyber.co.ke';
-export const BRAND_NAME = 'Mwash Cyber';
-export const PORTAL_NAME = 'Reset Epson – Mwash Cyber';
+export const SITE_URL = 'https://epsonservice.co.ke';
+export const BRAND_NAME = 'Epson Service';
+export const PORTAL_NAME = 'Epson Service';
 export const BRAND_LOGO_PATH = '/assets/aistudio/53a75970-5835-431b-8e2d-48641897183b_7419ff25.png';
 export const BRAND_HERO_IMAGE = `${SITE_URL}/src/assets/images/hero_epson_workshop_1795069829394.jpg`;
 export const WHATSAPP_NUMBER = '+254707637143';
-export const LAST_MODIFIED_DATE = '2026-12-13';
+export const LAST_MODIFIED_DATE = '2026-12-23';
 
 export interface CategoryPageMeta {
   series: Exclude<ResetterSeries, 'all'>;
@@ -140,7 +140,7 @@ export const CATEGORY_PAGES: CategoryPageMeta[] = [
     slug: 'ecotank-l-series',
     path: '/category/ecotank-l-series/',
     name: 'EcoTank L-Series Resetters',
-    title: 'Epson EcoTank L-Series Resetters (L3210, L3110) | Mwash Cyber',
+    title: 'Epson EcoTank L-Series Resetters | Epson Service',
     description:
       'Download Epson L-Series AdjProg resetters for L3210, L3250, L3110, L3150, L4160 & L5190 (KSh 300) or book AnyDesk remote reset.',
     h1: 'Epson EcoTank L-Series Resetters & Adjustment Programs',
@@ -162,7 +162,7 @@ export const CATEGORY_PAGES: CategoryPageMeta[] = [
     slug: 'photo-wide-format',
     path: '/category/photo-wide-format/',
     name: 'Photo & A3 Wide-Format Resetters',
-    title: 'Epson Photo & A3 Resetters (L805, L1800, L8050) | Mwash Cyber',
+    title: 'Epson Photo & A3 Resetters (L805, L1800) | Epson Service',
     description:
       'Reset waste ink counters on 6-color photo, sublimation, DTF & A3 Epson printers including L805, L1800, L8050, L18050, L14150 & WF-7710.',
     h1: 'Epson Photo & A3 Wide-Format Printer Resetters',
@@ -183,7 +183,7 @@ export const CATEGORY_PAGES: CategoryPageMeta[] = [
     slug: 'monochrome-m-series',
     path: '/category/monochrome-m-series/',
     name: 'Monochrome M-Series Resetters',
-    title: 'Epson Monochrome M-Series Resetters (M200, M1100) | Mwash Cyber',
+    title: 'Epson Monochrome M-Series Resetters | Epson Service',
     description:
       'Clear Service Required and waste ink overflow errors on Epson M100, M105, M200, M1100, M1120, M2140, M2170, and M3170 monochrome EcoTank printers.',
     h1: 'Epson Monochrome M-Series Resetters & Maintenance Utilities',
@@ -204,7 +204,7 @@ export const CATEGORY_PAGES: CategoryPageMeta[] = [
     slug: 'et-wf-legacy',
     path: '/category/et-wf-legacy/',
     name: 'ET / WorkForce / Stylus / XP Resetters',
-    title: 'Epson ET, WorkForce WF, Stylus & XP Resetters | Mwash Cyber',
+    title: 'Epson ET, WorkForce WF, Stylus & XP Resetters | Epson Service',
     description:
       'Verified AdjProg reset tools for imported Epson EcoTank ET-2720/ET-2850, WorkForce WF-2850/WF-4820, Expression XP-2100/XP-4200, and Stylus T60/R290/1390.',
     h1: 'Epson ET-Series, WorkForce WF, Expression XP & Stylus Resetters',
@@ -226,7 +226,7 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
   {
     slug: 'epson-adjustment-program',
     path: '/epson-adjustment-program/',
-    title: 'Epson Adjustment Program (AdjProg) Download | Mwash Cyber',
+    title: 'Epson Adjustment Program (AdjProg) Download | Epson Service',
     description: `Learn how Epson Adjustment Program (AdjProg) works and download verified Windows utilities for KSh ${RESETTER_PRICE_KSH}, or book AnyDesk remote reset.`,
     h1: 'Epson Adjustment Program (AdjProg) – Verified Utilities & Usage Guide',
     kicker: 'Epson Maintenance Utility · Windows 7 / 10 / 11 · Direct USB',
@@ -246,7 +246,7 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
           'Resets Main pad counter and Platen / Borderless pad counter to 0%',
           'Supports reading current waste ink percentage via Check before initializing',
           'Offline Windows execution with no expiry date or single-use key restrictions',
-          'Includes clear PDF instructions from Mwash Cyber for USB port selection and antivirus exclusions',
+          'Includes clear PDF instructions from Epson Service for USB port selection and antivirus exclusions',
         ],
       },
       {
@@ -259,7 +259,7 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
       {
         heading: 'Epson Adjustment Program in Kenya & Remote Assistance',
         paragraphs: [
-          `Mwash Cyber serves home users, schools, cyber cafes, and print bureaus across Nairobi and all of Kenya with instant M-Pesa / Paystack checkout (KSh ${RESETTER_PRICE_KSH} per package) plus live technician AnyDesk remote resets (KSh ${ANYDESK_RESET_PRICE_KSH}) when you prefer hands-free help.`,
+          `Epson Service serves home users, schools, cyber cafes, and print bureaus across Nairobi and all of Kenya with instant M-Pesa / Paystack checkout (KSh ${RESETTER_PRICE_KSH} per package) plus live technician AnyDesk remote resets (KSh ${ANYDESK_RESET_PRICE_KSH}) when you prefer hands-free help.`,
         ],
       },
     ],
@@ -268,16 +268,16 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
       {
         question: 'Is one Epson Adjustment Program compatible with every Epson printer?',
         answer:
-          'No. Each Epson Adjustment Program build only supports a specific family of printer mainboards. Use the model selector or individual printer model page on Mwash Cyber to confirm exact compatibility.',
+          'No. Each Epson Adjustment Program build only supports a specific family of printer mainboards. Use the model selector or individual printer model page on Epson Service to confirm exact compatibility.',
       },
       {
         question: 'Does Epson AdjProg work on Windows 10 and Windows 11?',
         answer:
-          'Yes. All packages listed on Mwash Cyber run on Windows 7, Windows 10, and Windows 11 PCs over a direct USB 2.0 connection when launched as Administrator.',
+          'Yes. All packages listed on Epson Service run on Windows 7, Windows 10, and Windows 11 PCs over a direct USB 2.0 connection when launched as Administrator.',
       },
       {
-        question: 'Can Mwash Cyber run the Adjustment Program for me remotely?',
-        answer: `Yes. If you do not want to configure antivirus exclusions or USB ports yourself, choose AnyDesk Remote Reset for KSh ${ANYDESK_RESET_PRICE_KSH} and a Mwash Cyber technician will connect and reset the counter live.`,
+        question: 'Can Epson Service run the Adjustment Program for me remotely?',
+        answer: `Yes. If you do not want to configure antivirus exclusions or USB ports yourself, choose AnyDesk Remote Reset for KSh ${ANYDESK_RESET_PRICE_KSH} and an Epson Service technician will connect and reset the counter live.`,
       },
     ],
     relatedLinks: [
@@ -290,7 +290,7 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
   {
     slug: 'epson-service-required',
     path: '/epson-service-required/',
-    title: 'Epson Service Required Error Fix & Reset Guide | Mwash Cyber',
+    title: 'Fix Epson Service Required Error – Ink Pad Reset Guide',
     description:
       'Fix "A printer\'s ink pad is at the end of its service life" and alternating red blinking lights on Epson EcoTank printers with verified resetters.',
     h1: 'How to Fix the Epson “Service Required” Printer Error',
@@ -323,7 +323,7 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
       {
         heading: 'When Physical Maintenance Is Also Needed',
         paragraphs: [
-          'Resetting the counter unlocks your printer electronics immediately, but the sponge pads inside the chassis still hold ink from previous cleanings. After 1–2 software resets, Mwash Cyber recommends washing/replacing the pads or fitting an external waste ink tank bottle.',
+          'Resetting the counter unlocks your printer electronics immediately, but the sponge pads inside the chassis still hold ink from previous cleanings. After 1–2 software resets, Epson Service recommends washing/replacing the pads or fitting an external waste ink tank bottle.',
         ],
       },
     ],
@@ -340,7 +340,7 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
           'No. The waste ink percentage is stored in non-volatile EEPROM memory inside the mainboard, so restarting alone will not clear the counter.',
       },
       {
-        question: 'Can Mwash Cyber fix Service Required remotely over AnyDesk?',
+        question: 'Can Epson Service fix Service Required remotely over AnyDesk?',
         answer: `Yes. Book our KSh ${ANYDESK_RESET_PRICE_KSH} AnyDesk Remote Reset if you are on Windows with a USB cable connected and want a technician to clear the error for you.`,
       },
     ],
@@ -354,7 +354,7 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
   {
     slug: 'epson-waste-ink-pad-reset',
     path: '/epson-waste-ink-pad-reset/',
-    title: 'Epson Waste Ink Pad Counter Reset Guide | Mwash Cyber',
+    title: 'Epson Waste Ink Pad Counter Reset Guide | Epson Service',
     description:
       'Reset Epson waste ink pad counters (Main & Platen Pad) back to 0% safely on Windows with Check & Initialize instructions and pad maintenance.',
     h1: 'Epson Waste Ink Pad Counter Reset – Complete Software & Maintenance Guide',
@@ -407,13 +407,13 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
   {
     slug: 'epson-reset-software',
     path: '/epson-reset-software/',
-    title: 'Epson Printer Reset Software for Windows 10 & 11 | Mwash Cyber',
+    title: 'Epson Reset Software (Win 10 & 11) | Epson Service',
     description:
       'Verified Epson printer reset software and ink absorber utilities for Windows 7, 10, and 11. Covers EcoTank, Monochrome M-Series, Photo, and WorkForce models.',
     h1: 'Epson Printer Reset Software for Windows 7, Windows 10 & Windows 11',
     kicker: 'Windows Maintenance Tool · Unlimited Offline Resets · PDF Guide Included',
     lead:
-      'Finding clean, working Epson reset software for Windows 10 and Windows 11 shouldn’t require risking malware from shady link farms. Mwash Cyber provides tested, model-specific utilities paired with clear PDF setup instructions.',
+      'Finding clean, working Epson reset software for Windows 10 and Windows 11 shouldn’t require risking malware from shady link farms. Epson Service provides tested, model-specific utilities paired with clear PDF setup instructions.',
     primaryCtaLabel: 'Find Software for Your Model',
     primaryCtaTarget: 'models',
     schemaType: 'SoftwareApplication',
@@ -442,12 +442,12 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
       {
         question: 'Can I reuse the Epson reset software if the counter fills up again next year?',
         answer:
-          'Yes. Every standalone AdjProg package from Mwash Cyber runs offline on your Windows PC for unlimited resets on matching printer models.',
+          'Yes. Every standalone AdjProg package from Epson Service runs offline on your Windows PC for unlimited resets on matching printer models.',
       },
       {
         question: 'What if I only have a Mac or need urgent help?',
         answer:
-          'Connect your printer via USB to any nearby Windows laptop or desktop and book our AnyDesk Remote Reset so a Mwash Cyber technician handles the reset for you.',
+          'Connect your printer via USB to any nearby Windows laptop or desktop and book our AnyDesk Remote Reset so an Epson Service technician handles the reset for you.',
       },
     ],
     relatedLinks: [
@@ -459,26 +459,26 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
   {
     slug: 'epson-reset-service-kenya',
     path: '/epson-reset-service-kenya/',
-    title: 'Epson Printer Reset Service Kenya & Nairobi | Mwash Cyber',
+    title: 'Epson Printer Reset Service Kenya & Nairobi | Epson Service',
     description:
       'Fast Epson printer reset service in Nairobi and across Kenya. Pay KSh 300 for AdjProg download or KSh 500 for live AnyDesk remote reset via M-Pesa / Paystack.',
     h1: 'Epson Printer Reset Service in Kenya & Nairobi (Online & AnyDesk Remote)',
-    kicker: 'Mwash Cyber Kenya · M-Pesa & Paystack · Instant Remote Support',
+    kicker: 'Epson Service Kenya · M-Pesa & Paystack · Instant Remote Support',
     lead:
-      'Locked out by red blinking lights in Nairobi, Mombasa, Kisumu, Nakuru, Eldoret, or anywhere across Kenya? Mwash Cyber gets your Epson printer back online in minutes—without hauling your printer to a repair shop.',
+      'Locked out by red blinking lights in Nairobi, Mombasa, Kisumu, Nakuru, Eldoret, or anywhere across Kenya? Epson Service gets your Epson printer back online in minutes—without hauling your printer to a repair shop.',
     primaryCtaLabel: `Book Remote Reset (KSh ${ANYDESK_RESET_PRICE_KSH})`,
     primaryCtaTarget: 'remote',
     schemaType: 'Service',
     sections: [
       {
-        heading: 'Two Fast Ways Mwash Cyber Unlocks Printers Across Kenya',
+        heading: 'Two Fast Ways Epson Service Unlocks Printers Across Kenya',
         paragraphs: [
           `Option 1 — Instant Software Download (KSh ${RESETTER_PRICE_KSH}): Checkout online via M-Pesa/Paystack and download the verified Epson Adjustment Program plus step-by-step PDF guide directly from your account.`,
-          `Option 2 — Live AnyDesk Remote Reset (KSh ${ANYDESK_RESET_PRICE_KSH}): Simply connect your printer to a Windows PC via USB, open AnyDesk, share your 9-digit AnyDesk address, and let a Mwash Cyber technician clear the waste ink counter live in under 5 minutes.`,
+          `Option 2 — Live AnyDesk Remote Reset (KSh ${ANYDESK_RESET_PRICE_KSH}): Simply connect your printer to a Windows PC via USB, open AnyDesk, share your 9-digit AnyDesk address, and let an Epson Service technician clear the waste ink counter live in under 5 minutes.`,
         ],
         bullets: [
           'Instant M-Pesa Mobile Money & card payments powered by Paystack (KES)',
-          'Permanent access to purchased files and receipts inside your Mwash Cyber account',
+          'Permanent access to purchased files and receipts inside your Epson Service account',
           'Direct WhatsApp support (+254 707 637 143) for Nairobi & nationwide customers',
         ],
       },
@@ -494,7 +494,7 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
       {
         question: 'Do I have to bring my printer physically to Nairobi for a reset?',
         answer:
-          'No. Because waste ink pad resets are performed via USB through your Windows computer, Mwash Cyber resets printers remotely anywhere in Kenya (and globally) over AnyDesk.',
+          'No. Because waste ink pad resets are performed via USB through your Windows computer, Epson Service resets printers remotely anywhere in Kenya (and globally) over AnyDesk.',
       },
       {
         question: 'How do I pay from Kenya?',
@@ -511,26 +511,26 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
   {
     slug: 'epson-resetter-download',
     path: '/epson-resetter-download/',
-    title: 'Epson Resetter Download – Verified AdjProg | Mwash Cyber',
+    title: 'Epson Resetter Download – Verified AdjProg | Epson Service',
     description: `Instant download for 100% working Epson resetters across 185+ verified EcoTank, Photo, Monochrome & WorkForce models at KSh ${RESETTER_PRICE_KSH} with PDF guide.`,
     h1: 'Epson Resetter Download – Verified Model Packages & PDF Setup Guides',
     kicker: 'Instant Digital Delivery · Unlimited Offline Resets · Account Access',
     lead:
-      'Find your exact Epson model, pay once, and unlock instant access to your verified Adjustment Program download and PDF reset instructions—stored permanently in your Mwash Cyber account.',
+      'Find your exact Epson model, pay once, and unlock instant access to your verified Adjustment Program download and PDF reset instructions—stored permanently in your Epson Service account.',
     primaryCtaLabel: 'Open Full Resetter Catalog',
     primaryCtaTarget: 'catalog',
     schemaType: 'SoftwareApplication',
     sections: [
       {
-        heading: 'How Digital Resetter Delivery Works at Mwash Cyber',
+        heading: 'How Digital Resetter Delivery Works at Epson Service',
         paragraphs: [
           'Every package in our catalog is mapped strictly to verified Epson model families. Select your exact printer model to confirm compatibility, complete Paystack checkout (M-Pesa or Card), and immediately download your resetter archive and PDF instructions.',
-          'Signed-in customers can return to Mwash Cyber from any device at any time and open "My Products" to re-download purchased files and setup guides.',
+          'Signed-in customers can return to Epson Service from any device at any time and open "My Products" to re-download purchased files and setup guides.',
         ],
         bullets: [
           `Flat transparent pricing: KSh ${RESETTER_PRICE_KSH} per AdjProg package`,
           'Direct download link + PDF step-by-step instructions unlocked right after verification',
-          'Supports re-downloading from your signed-in Google account across devices',
+          'Supports re-downloading from your verified Auth0 account across devices',
         ],
       },
     ],
@@ -539,12 +539,12 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
       {
         question: 'Can I re-download my resetter later if I switch computers?',
         answer:
-          'Yes. As long as you sign in with the Google account matching your order email, your purchased resetter products remain available under My Products.',
+          'Yes. As long as you sign in with the verified Auth0 account matching your order email, your purchased resetter products remain available under My Products.',
       },
       {
         question: 'What if my model is not listed on this page?',
         answer:
-          'Check our full model directory or message Mwash Cyber on WhatsApp with your exact printer model code before purchasing so we confirm the correct build.',
+          'Check our full model directory or message Epson Service on WhatsApp with your exact printer model code before purchasing so we confirm the correct build.',
       },
     ],
     relatedLinks: [
@@ -556,13 +556,13 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
   {
     slug: 'epson-printer-troubleshooting',
     path: '/epson-printer-troubleshooting/',
-    title: 'Epson Troubleshooting – Red Lights & Error Codes | Mwash Cyber',
+    title: 'Epson Troubleshooting & Red Lights | Epson Service',
     description:
       'Diagnose alternating red ink & paper lights, Error 21000068, Windows Defender blocks & fatal error LEDs on Epson EcoTank printers.',
     h1: 'Epson Printer Troubleshooting Hub – Diagnose Lights & Error Codes',
     kicker: 'LED Blink Patterns · Spooler Fixes · Communication Error 21000068',
     lead:
-      'Not every blinking red light means you need a resetter. Use this diagnostic reference from Mwash Cyber to distinguish waste ink counter lockouts from print spooler errors, USB issues, or mechanical obstructions.',
+      'Not every blinking red light means you need a resetter. Use this diagnostic reference from Epson Service to distinguish waste ink counter lockouts from print spooler errors, USB issues, or mechanical obstructions.',
     primaryCtaLabel: 'Run Interactive Error Check or Book Help',
     primaryCtaTarget: 'remote',
     schemaType: 'WebPage',
@@ -609,9 +609,9 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
   {
     slug: 'epson-model-resetters',
     path: '/epson-model-resetters/',
-    title: 'All Supported Epson Model Resetters Directory | Mwash Cyber',
+    title: 'All Supported Epson Model Resetters Directory | Epson Service',
     description:
-      'Full directory of verified Epson printer models supported by Mwash Cyber AdjProg resetters & AnyDesk remote service across L, M, ET, WF & XP series.',
+      'Full directory of verified Epson printer models supported by Epson Service AdjProg resetters & AnyDesk remote service across L, M, ET, WF & XP series.',
     h1: 'Complete Directory of Supported Epson Printer Model Resetters',
     kicker: 'Verified Model Index · EcoTank · Monochrome · Photo & A3 · WorkForce',
     lead:
@@ -623,7 +623,7 @@ export const SEO_LANDING_PAGES: SeoLandingPageData[] = [
       {
         heading: 'Verified Compatibility Across Five Epson Printer Families',
         paragraphs: [
-          'Every model linked below corresponds to an actively verified Adjustment Program build in the Mwash Cyber catalog. We never list unverified models or make blanket claims.',
+          'Every model linked below corresponds to an actively verified Adjustment Program build in the Epson Service catalog. We never list unverified models or make blanket claims.',
         ],
       },
     ],
@@ -649,7 +649,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'how-to-fix-epson-service-required-error',
     path: '/blog/how-to-fix-epson-service-required-error/',
     title: 'How to Fix Epson Service Required Error',
-    seoTitle: 'How to Fix Epson Service Required Error | Mwash Cyber',
+    seoTitle: 'How to Fix Epson Service Required Error | Epson Service',
     description:
       'Step-by-step guide to fixing Epson "Service Required: ink pad at end of service life" using AdjProg or AnyDesk remote reset.',
     h1: 'How to Fix Epson Service Required Error (“Ink Pad at End of Service Life”)',
@@ -684,7 +684,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
       {
         question: 'Does the Service Required fix work without taking the printer to a technician?',
         answer:
-          'Yes. You can either run the KSh 300 Adjustment Program yourself on Windows or book a KSh 500 AnyDesk Remote Reset with Mwash Cyber.',
+          'Yes. You can either run the KSh 300 Adjustment Program yourself on Windows or book a KSh 500 AnyDesk Remote Reset with Epson Service.',
       },
     ],
     relatedLinks: [
@@ -696,7 +696,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'how-to-reset-epson-waste-ink-pad-counter',
     path: '/blog/how-to-reset-epson-waste-ink-pad-counter/',
     title: 'How to Reset Epson Waste Ink Pad Counter',
-    seoTitle: 'How to Reset Epson Waste Ink Pad Counter | Mwash Cyber',
+    seoTitle: 'How to Reset Epson Waste Ink Pad Counter | Epson Service',
     description:
       'Complete guide to checking and initializing the Main Pad Counter and Platen Pad Counter on Epson EcoTank, Monochrome, and Photo printers over USB.',
     h1: 'How to Reset Epson Waste Ink Pad Counter Safely',
@@ -737,7 +737,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'why-is-my-epson-printer-blinking-red',
     path: '/blog/why-is-my-epson-printer-blinking-red/',
     title: 'Why Is My Epson Printer Blinking Red?',
-    seoTitle: 'Why Is My Epson Printer Blinking Red? | Mwash Cyber',
+    seoTitle: 'Why Is My Epson Printer Blinking Red? | Epson Service',
     description:
       'Decode Epson red blinking lights: alternating ink & paper LEDs vs rapid flashing. Learn when AdjProg resets fix it and when hardware needs checking.',
     h1: 'Why Is My Epson Printer Blinking Red? Every Light Pattern Decoded',
@@ -778,7 +778,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'how-to-use-epson-adjustment-program',
     path: '/blog/how-to-use-epson-adjustment-program/',
     title: 'How to Use Epson Adjustment Program',
-    seoTitle: 'How to Use Epson Adjustment Program (AdjProg) | Mwash Cyber',
+    seoTitle: 'How to Use Epson Adjustment Program (AdjProg) | Epson Service',
     description:
       'Complete walkthrough for extracting, whitelisting in Windows Security, selecting USB ports, and running Epson Adjustment Program (AdjProg.exe) safely.',
     h1: 'How to Use Epson Adjustment Program (AdjProg) Step by Step',
@@ -825,7 +825,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'how-to-reset-epson-l3110',
     path: '/blog/how-to-reset-epson-l3110/',
     title: 'How to Reset Epson L3110',
-    seoTitle: 'How to Reset Epson L3110 Blinking Red Lights | Mwash Cyber',
+    seoTitle: 'How to Reset Epson L3110 Blinking Red Lights | Epson Service',
     description:
       'Fix Epson L3110 alternating red lights and Service Required error in 3 minutes. Download the verified L3110 AdjProg (KSh 300) or book AnyDesk remote reset.',
     h1: 'How to Reset Epson L3110 (Fix Alternating Red Lights & Service Required)',
@@ -866,7 +866,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'how-to-reset-epson-l3150',
     path: '/blog/how-to-reset-epson-l3150/',
     title: 'How to Reset Epson L3150',
-    seoTitle: 'How to Reset Epson L3150 Waste Ink Counter | Mwash Cyber',
+    seoTitle: 'How to Reset Epson L3150 Waste Ink Counter | Epson Service',
     description:
       'Reset Epson L3150 Service Required error over USB (not Wi-Fi). Download verified Epson L3150 AdjProg or request AnyDesk remote reset in Kenya.',
     h1: 'How to Reset Epson L3150 Waste Ink Pad Counter (USB Setup Guide)',
@@ -907,7 +907,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'how-to-reset-epson-l3250',
     path: '/blog/how-to-reset-epson-l3250/',
     title: 'How to Reset Epson L3250',
-    seoTitle: 'How to Reset Epson L3250 Red Blinking Lights | Mwash Cyber',
+    seoTitle: 'How to Reset Epson L3250 Red Blinking Lights | Epson Service',
     description:
       'Complete guide to resetting the Epson EcoTank L3250 (and L3210 / L3251 / L3256) waste ink counter back to 0% using the Gen-3 AdjProg tool or AnyDesk.',
     h1: 'How to Reset Epson L3250 Waste Ink Counter & Clear Red Lights',
@@ -948,7 +948,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'how-to-reset-epson-l4160',
     path: '/blog/how-to-reset-epson-l4160/',
     title: 'How to Reset Epson L4160',
-    seoTitle: 'How to Reset Epson L4160 Waste Ink Counter | Mwash Cyber',
+    seoTitle: 'How to Reset Epson L4160 Waste Ink Counter | Epson Service',
     description:
       'Clear "Ink pad needs service" on auto-duplex Epson L4160, L4150, L4260, L6160 & L6190. Verified Windows 10/11 AdjProg & AnyDesk remote help.',
     h1: 'How to Reset Epson L4160 Waste Ink Pad & Borderless Platen Counters',
@@ -989,7 +989,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'how-to-fix-epson-printer-not-printing',
     path: '/blog/how-to-fix-epson-printer-not-printing/',
     title: 'How to Fix Epson Printer Not Printing',
-    seoTitle: 'How to Fix Epson Printer Not Printing | Mwash Cyber',
+    seoTitle: 'How to Fix Epson Printer Not Printing | Epson Service',
     description:
       'Diagnose why your Epson EcoTank printer is not printing: stuck Windows spooler, offline Wi-Fi port, blank pages, or Service Required ink pad counter lock.',
     h1: 'How to Fix an Epson Printer Not Printing (Software, Spooler & Hardware Checks)',
@@ -1030,7 +1030,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'understanding-epson-waste-ink-counter-errors',
     path: '/blog/understanding-epson-waste-ink-counter-errors/',
     title: 'Understanding Epson Waste Ink Counter Errors',
-    seoTitle: 'Understanding Epson Waste Ink Counter Errors | Mwash Cyber',
+    seoTitle: 'Understanding Epson Waste Ink Counter Errors | Epson Service',
     description:
       'Technical explanation of how Epson calculates waste ink pad overflow, why EcoTank printers trigger Service Required, and best practices after resetting.',
     h1: 'Understanding Epson Waste Ink Counter Errors & Physical Pad Lifespan',
@@ -1071,7 +1071,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'epson-l3210-red-light-blinking-reset-guide',
     path: '/blog/epson-l3210-red-light-blinking-reset-guide/',
     title: 'How to Reset Epson L3210',
-    seoTitle: 'How to Reset Epson L3210 Red Light Blinking | Mwash Cyber',
+    seoTitle: 'How to Reset Epson L3210 Red Light Blinking | Epson Service',
     description:
       'Fix Epson L3210 alternating Ink and Paper red lights and Service Required errors in minutes with the verified L3210 AdjProg (KSh 300) or AnyDesk reset.',
     h1: 'How to Reset Epson L3210 (Fix Ink & Paper Red Lights Blinking)',
@@ -1112,7 +1112,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'epson-error-e-11-ink-pad-end-of-service-life',
     path: '/blog/epson-error-e-11-ink-pad-end-of-service-life/',
     title: 'Fix Epson Error E-11 Ink Pad Full',
-    seoTitle: 'Epson Error E-11 Ink Pad End of Service Life Fix | Mwash Cyber',
+    seoTitle: 'Fix Epson Error E-11 Ink Pad Full | Epson Service',
     description:
       'Clear Epson Error Code E-11 ("A printer\'s ink pad is at the end of its service life") on L4160, L5190, L5290 & EcoTank LCD models fast.',
     h1: 'Epson Error E-11 (“Ink Pad at End of Service Life”): Full Fix Guide',
@@ -1153,7 +1153,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'fix-epson-adjprog-communication-error-21000068',
     path: '/blog/fix-epson-adjprog-communication-error-21000068/',
     title: 'Fix AdjProg Error 21000068 & 20000010',
-    seoTitle: 'Fix Epson AdjProg Communication Error 21000068 | Mwash Cyber',
+    seoTitle: 'Fix Epson AdjProg Communication Error 21000068 | Epson Service',
     description:
       'Solve Epson Adjustment Program Communication Error 21000068, 20000010 & 21000069 in 2 minutes: USB port selection, print spooler cleanup & driver checks.',
     h1: 'How to Fix Epson AdjProg Communication Error 21000068 & 20000010',
@@ -1180,7 +1180,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     ],
     faqs: [
       {
-        question: 'Can Mwash Cyber troubleshoot Error 21000068 live on my PC?',
+        question: 'Can Epson Service troubleshoot Error 21000068 live on my PC?',
         answer:
           'Yes. If Communication Error 21000068 persists after clearing the queue, book our KSh 500 AnyDesk Remote Reset and a technician will inspect ports and complete the reset live.',
       },
@@ -1194,7 +1194,7 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
     slug: 'epson-l805-l1800-dtf-sublimation-waste-ink-reset',
     path: '/blog/epson-l805-l1800-dtf-sublimation-waste-ink-reset/',
     title: 'Reset Epson L805, L1800 & L8050',
-    seoTitle: 'Reset Epson L805, L1800 & L8050 Photo/DTF Counters | Mwash Cyber',
+    seoTitle: 'Reset Epson L805, L1800 & L8050 DTF | Epson Service',
     description:
       'Reset Epson L805, L1800, L8050 & L18050 photo, PVC card, sublimation, and DTF waste ink pad counters back to 0% without interrupting print jobs.',
     h1: 'How to Reset Epson L805, L1800 & L8050 for Photo, PVC & DTF Printers',
@@ -1215,15 +1215,15 @@ export const BLOG_ARTICLES: BlogArticleData[] = [
       {
         heading: 'Resetting Counters & Routing an External Waste Bottle',
         paragraphs: [
-          'Use the matching Photo or Wide-Format Adjustment Program over USB to reset both Main Pad Counter and Platen Pad Counter to 0%. Because DTF and sublimation inks are thick, Mwash Cyber strongly recommends routing the rear waste tube into an external waste ink tank bottle.',
+          'Use the matching Photo or Wide-Format Adjustment Program over USB to reset both Main Pad Counter and Platen Pad Counter to 0%. Because DTF and sublimation inks are thick, Epson Service strongly recommends routing the rear waste tube into an external waste ink tank bottle.',
         ],
       },
     ],
     faqs: [
       {
-        question: 'Does Mwash Cyber carry separate resetters for L8050 and L18050?',
+        question: 'Does Epson Service offers separate resetters for L8050 and L18050?',
         answer:
-          'Yes. Newer L8050 and L18050 EcoTank Photo models use updated mainboards and have dedicated verified pages and packages on Mwash Cyber.',
+          'Yes. Newer L8050 and L18050 EcoTank Photo models use updated mainboards and have dedicated verified pages and packages on Epson Service.',
       },
     ],
     relatedLinks: [
@@ -1291,7 +1291,7 @@ export function buildModelPageData(
   const categoryMeta =
     CATEGORY_PAGES.find((c) => c.series === pkg.series) ?? CATEGORY_PAGES[0];
 
-  const title = `Epson ${model} Resetter & AdjProg Download | Mwash Cyber`;
+  const title = `Epson ${model} Resetter & AdjProg Download | Epson Service`;
   const description = `Fix Epson ${model} Service Required & blinking red lights. Download ${model} AdjProg resetter (KSh ${pkg.priceKsh}) or book AnyDesk remote reset (KSh ${pkg.remoteResetKsh}).`;
   const canonicalUrl = `${SITE_URL}${path}`;
   const h1 = `Epson ${model} Resetter & Adjustment Program (AdjProg)`;
@@ -1317,12 +1317,12 @@ export function buildModelPageData(
       answer: `Connect the Epson ${model} directly via USB to Windows, run the verified ${pkg.title} utility as Administrator, select Waste Ink Pad Counter -> Check -> Initialize, then turn the printer off for 10 seconds and back on.`,
     },
     {
-      question: `How much does the Epson ${model} AdjProg resetter or remote reset cost at Mwash Cyber?`,
+      question: `How much does the Epson ${model} AdjProg resetter or remote reset cost at Epson Service?`,
       answer: `The standalone Epson ${model} Adjustment Program download (+ PDF instructions) is KSh ${pkg.priceKsh} for unlimited offline resets on your Windows PC. Live technician AnyDesk remote reset service is KSh ${pkg.remoteResetKsh}.`,
     },
     {
       question: `Can I reset my Epson ${model} remotely from Nairobi or anywhere in Kenya?`,
-      answer: `Yes. Mwash Cyber offers both instant M-Pesa/Paystack downloads and live AnyDesk remote resets for Epson ${model} printers anywhere in Kenya and globally.`,
+      answer: `Yes. Epson Service offers both instant M-Pesa/Paystack downloads and live AnyDesk remote resets for Epson ${model} printers anywhere in Kenya and globally.`,
     },
     {
       question: `Which counters does the Epson ${model} Adjustment Program reset?`,

@@ -85,15 +85,15 @@ function ConversionBanner({
 }) {
   const waUrl = buildWhatsAppChatUrl(
     modelHint
-      ? `Hello Mwash Cyber, I need help with an Epson ${modelHint} waste ink counter reset.`
-      : 'Hello Mwash Cyber, I need assistance resetting my Epson printer.'
+      ? `Hello Epson Service, I need help with an Epson ${modelHint} waste ink counter reset.`
+      : 'Hello Epson Service, I need assistance resetting my Epson printer.'
   );
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-7 flex flex-col md:flex-row md:items-center justify-between gap-5">
       <div className="max-w-xl">
         <p className="text-xs font-medium text-slate-500">
-          Mwash Cyber · Direct Support &amp; Downloads
+          Epson Service · Direct Support &amp; Downloads
         </p>
         <h2 className="mt-1 text-lg sm:text-xl font-bold tracking-tight text-slate-900">
           Need Instant Epson Resetter Software or Remote AnyDesk Help?
@@ -101,7 +101,7 @@ function ConversionBanner({
         <p className="mt-1.5 text-sm text-slate-600">
           Get the verified AdjProg utility + PDF guide for{' '}
           <span className="font-mono font-semibold text-slate-900">KSh {RESETTER_PRICE_KSH}</span>,
-          or let a Mwash Cyber technician reset it remotely via AnyDesk for{' '}
+          or let an Epson Service technician reset it remotely via AnyDesk for{' '}
           <span className="font-mono font-semibold text-slate-900">
             KSh {ANYDESK_RESET_PRICE_KSH}
           </span>
@@ -277,7 +277,7 @@ export function CategoryLandingView({
 
       {/* Recommended Troubleshooting & Guides */}
       <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-3">
-        <h2 className="text-base font-bold text-slate-900">Recommended Mwash Cyber Guides</h2>
+        <h2 className="text-base font-bold text-slate-900">Recommended Epson Service Guides</h2>
         <div className="flex flex-wrap gap-4 text-xs sm:text-sm font-medium text-[#003399]">
           {category.recommendedGuides.map((g) => (
             <a
@@ -372,13 +372,13 @@ export function SeoLandingPageView({
             </a>
           )}
           <a
-            href={buildWhatsAppChatUrl('Hello Mwash Cyber, I need help with my Epson printer resetter.')}
+            href={buildWhatsAppChatUrl('Hello Epson Service, I need help with my Epson printer resetter.')}
             target="_blank"
             rel="noopener noreferrer"
             className="min-h-[44px] inline-flex items-center gap-2 rounded-lg border border-emerald-700 bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 hover:bg-emerald-50 transition-colors"
           >
             <MessageCircle className="h-4 w-4" />
-            Chat With Mwash Cyber
+            Chat With Epson Service
           </a>
         </div>
       </header>
@@ -503,7 +503,7 @@ export function SeoLandingPageView({
         {/* Sidebar Links & Categories */}
         <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-5">
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-            <h2 className="text-sm font-bold text-slate-900">Related Mwash Cyber Guides</h2>
+            <h2 className="text-sm font-bold text-slate-900">Related Epson Service Guides</h2>
             <ul className="space-y-2.5 text-xs sm:text-sm">
               {page.relatedLinks.map((link) => (
                 <li key={link.path}>
@@ -588,7 +588,7 @@ export function BlogIndexView({
           Epson Printer Troubleshooting &amp; Reset Guides
         </h1>
         <p className="text-sm sm:text-base leading-relaxed text-slate-600">
-          Step-by-step repair walkthroughs from Mwash Cyber covering Epson Service Required lockouts,
+          Step-by-step repair walkthroughs from Epson Service covering Service Required lockouts,
           waste ink pad counter resets, red light diagnostics, and model-specific AdjProg guides.
         </p>
       </header>
@@ -716,8 +716,8 @@ export function BlogArticleView({
             </nav>
 
             <p className="text-xs text-slate-500">
-              {article.category} · {article.readTime} · Updated {article.updatedDate} · By Mwash
-              Cyber
+              {article.category} · {article.readTime} · Updated {article.updatedDate} · By Epson
+              Service
             </p>
             <h1
               className="font-display font-bold tracking-tight text-slate-900 leading-[1.15]"
@@ -788,7 +788,7 @@ export function BlogArticleView({
           </div>
 
           <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-3">
-            <h2 className="text-sm font-bold text-slate-900">More Mwash Cyber Guides</h2>
+            <h2 className="text-sm font-bold text-slate-900">More Epson Service Guides</h2>
             <ul className="space-y-2 text-xs text-slate-600">
               {BLOG_ARTICLES.filter((a) => a.slug !== article.slug)
                 .slice(0, 6)

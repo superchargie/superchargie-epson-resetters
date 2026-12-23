@@ -202,7 +202,7 @@ export function triggerResetterPackageDownload(
     'After 1-2 software resets, clean or replace the physical waste ink sponge pads or install',
     'an external waste ink bottle to prevent ink overflow.',
     '',
-    'Need help? WhatsApp Support: 0707 637 143 | https://resetepson.mwashcyber.co.ke/',
+    'Need help? WhatsApp Support: 0707 637 143 | https://epsonservice.co.ke/',
   ];
 
   const pdfBlob = buildInstructionPdfBlob(

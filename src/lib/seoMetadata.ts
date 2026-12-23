@@ -66,6 +66,7 @@ function buildOrganizationSchema() {
     '@type': 'Organization',
     '@id': `${SITE_URL}/#organization`,
     name: BRAND_NAME,
+    alternateName: ['epsonservice.co.ke', 'epsonservice', 'Epson Service Kenya', 'Epson Service Nairobi'],
     url: `${SITE_URL}/`,
     logo: {
       '@type': 'ImageObject',
@@ -130,9 +131,9 @@ function renderStaticShellHtml(params: {
     .join('');
 
   return `
-<div class="mwash-prerender" style="max-width:1100px;margin:0 auto;padding:24px 16px;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;line-height:1.6;">
+<div class="epsonservice-prerender" style="max-width:1100px;margin:0 auto;padding:24px 16px;font-family:system-ui,-apple-system,sans-serif;color:#0f172a;line-height:1.6;">
   <header style="border-bottom:1px solid #e2e8f0;padding-bottom:16px;margin-bottom:24px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;">
-    <a href="/" style="font-weight:700;font-size:18px;color:#0f172a;text-decoration:none;">Reset Epson – Mwash Cyber</a>
+    <a href="/" style="font-weight:700;font-size:18px;color:#0f172a;text-decoration:none;">Epson Service</a>
     <nav aria-label="Primary navigation" style="display:flex;flex-wrap:wrap;gap:16px;font-size:14px;">
       <a href="/epson-model-resetters/">Model Resetters</a>
       <a href="/epson-adjustment-program/">Adjustment Program</a>
@@ -150,7 +151,7 @@ function renderStaticShellHtml(params: {
     ${params.linksHtml ? `<section style="margin-top:28px;border-top:1px solid #e2e8f0;padding-top:18px;">${params.linksHtml}</section>` : ''}
   </main>
   <footer style="margin-top:40px;border-top:1px solid #e2e8f0;padding-top:16px;font-size:13px;color:#64748b;">
-    <p>Mwash Cyber · Epson Adjustment Programs (KSh ${RESETTER_PRICE_KSH}) &amp; AnyDesk Remote Reset Service (KSh ${ANYDESK_RESET_PRICE_KSH}) · Support: ${WHATSAPP_NUMBER}</p>
+    <p>Epson Service · Epson Adjustment Programs (KSh ${RESETTER_PRICE_KSH}) &amp; AnyDesk Remote Reset Service (KSh ${ANYDESK_RESET_PRICE_KSH}) · Support: ${WHATSAPP_NUMBER}</p>
   </footer>
 </div>`.trim();
 }
@@ -175,19 +176,48 @@ export function resolveRouteSeo(
 
   // 1. Homepage
   if (pathname === '/') {
-    const title = 'Epson Resetter & AdjProg Download (KSh 300) | Mwash Cyber';
-    const description = `Download verified Epson Adjustment Program (AdjProg) resetters for L3210, L3110, L3250, L805 & ${TOTAL_SUPPORTED_MODELS}+ models (KSh ${RESETTER_PRICE_KSH}) or book AnyDesk remote reset (KSh ${ANYDESK_RESET_PRICE_KSH}).`;
+    const title = 'Epson Service (epsonservice.co.ke) – Resetters & Remote Fix';
+    const description = `Epson Service (epsonservice.co.ke): download verified AdjProg resetters for L3210, L3110, L3250, L805 & ${TOTAL_SUPPORTED_MODELS}+ models (KSh ${RESETTER_PRICE_KSH}) or AnyDesk reset (KSh ${ANYDESK_RESET_PRICE_KSH}).`;
     const canonicalUrl = `${SITE_URL}/`;
     const allModels = getAllUniqueVerifiedModels(catalog);
+
+    const homeFaqs = [
+      {
+        question: 'What is epsonservice.co.ke (Epson Service)?',
+        answer:
+          'epsonservice.co.ke (Epson Service) is an independent online Epson printer support platform operated by Mwash Cyber in Kenya. It provides verified Epson Adjustment Program (AdjProg) resetters, Service Required troubleshooting guides, and live AnyDesk remote waste ink pad counter resets.',
+      },
+      {
+        question: 'Is Epson Service official Epson or an independent provider?',
+        answer:
+          'Epson Service (epsonservice.co.ke) is an independent third-party printer maintenance and resetter service operated by Mwash Cyber. Epson and EcoTank are trademarks of Seiko Epson Corporation.',
+      },
+      {
+        question: 'How much does an Epson AdjProg resetter or AnyDesk remote reset cost at Epson Service?',
+        answer: `Every standalone Epson Adjustment Program (AdjProg) download with PDF guide is KSh ${RESETTER_PRICE_KSH}. Live technician AnyDesk remote reset service anywhere in Kenya or globally is KSh ${ANYDESK_RESET_PRICE_KSH}.`,
+      },
+      {
+        question: 'How do I fix "A printer\'s ink pad is at the end of its service life" on Epson L3210 or L3110?',
+        answer:
+          'Connect your Epson printer directly to a Windows PC via USB cable, cancel stuck print jobs, run the matching AdjProg utility as Administrator, select Waste Ink Pad Counter -> Check -> Initialize, then power cycle the printer off for 10 seconds and back on.',
+      },
+    ];
 
     const jsonLd = {
       '@context': 'https://schema.org',
       '@graph': [
         buildOrganizationSchema(),
+        buildFaqSchema(homeFaqs),
         {
           '@type': 'WebSite',
-          name: 'Reset Epson – Mwash Cyber',
-          alternateName: ['Mwash Cyber Epson Resetters', 'Reset Epson Kenya'],
+          name: 'Epson Service',
+          alternateName: [
+            'epsonservice.co.ke',
+            'epsonservice',
+            'Epson Service Kenya',
+            'Epson Service Nairobi',
+            'Epson Resetters by Mwash Cyber',
+          ],
           url: canonicalUrl,
           publisher: { '@id': `${SITE_URL}/#organization` },
           description,
@@ -199,7 +229,7 @@ export function resolveRouteSeo(
         },
         {
           '@type': 'ProfessionalService',
-          name: 'Mwash Cyber – Epson Resetters & AnyDesk Remote Reset',
+          name: 'Epson Service – AdjProg Resetters & AnyDesk Remote Support',
           url: canonicalUrl,
           logo: `${SITE_URL}${BRAND_LOGO_PATH}`,
           image: BRAND_HERO_IMAGE,
@@ -256,11 +286,15 @@ export function resolveRouteSeo(
       breadcrumbs: [{ name: 'Home', path: '/' }],
       jsonLd,
       prerenderHtml: renderStaticShellHtml({
-        h1: 'Reset locked Epson printers back to 0% in minutes',
-        kicker: 'Mwash Cyber · Independent Epson Adjustment Program Portal · Instant Downloads',
+        h1: 'Epson Service – Reset locked Epson printers back to 0% in minutes',
+        kicker: 'epsonservice.co.ke · Independent Epson Adjustment Program Portal · Kenya & Worldwide',
         lead: description,
         breadcrumbs: [{ name: 'Home', path: '/' }],
         bodyHtml: `
+          <section>
+            <h2>About Epson Service (epsonservice.co.ke)</h2>
+            <p>Epson Service at <strong>epsonservice.co.ke</strong> is an independent Epson printer resetter and Service Required troubleshooting hub operated by Mwash Cyber. Access verified offline Windows Adjustment Programs (AdjProg) for ${allModels.length} Epson models or book fast remote assistance over AnyDesk across Nairobi, Kenya, and worldwide.</p>
+          </section>
           <section>
             <h2>Epson Resetter Categories</h2>
             <ul>${categoriesLinks}</ul>
@@ -276,6 +310,14 @@ export function resolveRouteSeo(
           <section>
             <h2>All Supported Epson Printer Model Pages (${allModels.length})</h2>
             <p>${modelsLinks}</p>
+          </section>
+          <section>
+            <h2>Frequently Asked Questions About Epson Service (epsonservice.co.ke)</h2>
+            ${homeFaqs
+              .map(
+                (f) => `<div><h3>${escapeHtml(f.question)}</h3><p>${escapeHtml(f.answer)}</p></div>`
+              )
+              .join('')}
           </section>
         `,
       }),
@@ -339,7 +381,7 @@ export function resolveRouteSeo(
       jsonLd,
       prerenderHtml: renderStaticShellHtml({
         h1: category.h1,
-        kicker: `Mwash Cyber · ${category.name} · KSh ${RESETTER_PRICE_KSH} / Remote KSh ${ANYDESK_RESET_PRICE_KSH}`,
+        kicker: `Epson Service · ${category.name} · KSh ${RESETTER_PRICE_KSH} / Remote KSh ${ANYDESK_RESET_PRICE_KSH}`,
         lead: category.intro,
         breadcrumbs,
         bodyHtml: `
@@ -471,7 +513,7 @@ export function resolveRouteSeo(
         lead: landing.lead,
         breadcrumbs,
         bodyHtml: `${sectionsHtml}${modelDirectoryHtml}${faqsHtml}`,
-        linksHtml: `<h3>Related Mwash Cyber Guides</h3><ul>${landing.relatedLinks
+        linksHtml: `<h3>Related Epson Service Guides</h3><ul>${landing.relatedLinks
           .map((l) => `<li><a href="${escapeHtml(l.path)}">${escapeHtml(l.label)}</a></li>`)
           .join('')}</ul>`,
       }),
@@ -484,7 +526,7 @@ export function resolveRouteSeo(
       { name: 'Home', path: '/' },
       { name: 'Epson Troubleshooting Blog', path: '/blog/' },
     ];
-    const title = 'Epson Printer Reset & Troubleshooting Guides | Mwash Cyber Blog';
+    const title = 'Epson Reset & Troubleshooting Blog | Epson Service';
     const description =
       'Step-by-step guides on fixing Epson Service Required errors, Error E-11, blinking red lights, waste ink pad counters & Adjustment Programs.';
     return {
@@ -503,7 +545,7 @@ export function resolveRouteSeo(
           buildBreadcrumbSchema(breadcrumbs),
           {
             '@type': 'Blog',
-            name: 'Mwash Cyber Epson Support & Resetter Blog',
+            name: 'Epson Service Support & Troubleshooting Blog',
             url: `${SITE_URL}/blog/`,
             publisher: { '@id': `${SITE_URL}/#organization` },
             description,
@@ -519,7 +561,7 @@ export function resolveRouteSeo(
       },
       prerenderHtml: renderStaticShellHtml({
         h1: 'Epson Printer Reset & Troubleshooting Blog',
-        kicker: 'Mwash Cyber Technical Guides · EcoTank · Waste Ink Counters · AdjProg',
+        kicker: 'Epson Service Technical Guides · EcoTank · Waste Ink Counters · AdjProg',
         lead: description,
         breadcrumbs,
         bodyHtml: `<ul>${BLOG_ARTICLES.map(
@@ -618,9 +660,9 @@ export function resolveRouteSeo(
   return {
     kind: 'not-found',
     statusCode: 404,
-    title: 'Page Not Found | Reset Epson – Mwash Cyber',
+    title: 'Page Not Found | Epson Service',
     description:
-      'The requested Epson printer page was not found. Browse all verified Epson resetters and troubleshooting guides at Mwash Cyber.',
+      'The requested Epson printer page was not found. Browse all verified Epson resetters and troubleshooting guides at Epson Service.',
     canonicalUrl: `${SITE_URL}/`,
     robots: 'noindex, follow',
     ogType: 'website',
@@ -631,10 +673,10 @@ export function resolveRouteSeo(
     },
     prerenderHtml: renderStaticShellHtml({
       h1: 'Page Not Found',
-      kicker: 'Mwash Cyber',
+      kicker: 'Epson Service',
       lead: 'Explore our full catalog of verified Epson printer model resetters and troubleshooting guides.',
       breadcrumbs: [{ name: 'Home', path: '/' }],
-      bodyHtml: `<p><a href="/">Return to Mwash Cyber Home</a> · <a href="/epson-model-resetters/">Browse All Supported Epson Models</a></p>`,
+      bodyHtml: `<p><a href="/">Return to Epson Service Home</a> · <a href="/epson-model-resetters/">Browse All Supported Epson Models</a></p>`,
     }),
   };
 }
@@ -700,10 +742,10 @@ function resolveModelSeo(
         '@type': 'Product',
         name: `Epson ${entry.model} Waste Ink Pad Resetter (AdjProg)`,
         image: BRAND_HERO_IMAGE,
-        sku: `MWASH-EPSON-${entry.slug.toUpperCase()}`,
+        sku: `EPSONSERVICE-${entry.slug.toUpperCase()}`,
         mpn: entry.model,
         description: data.description,
-        brand: { '@type': 'Brand', name: 'Mwash Cyber' },
+        brand: { '@type': 'Brand', name: 'Epson Service' },
         category: data.categoryMeta.name,
         url: data.canonicalUrl,
         offers: {
@@ -731,7 +773,7 @@ function resolveModelSeo(
     jsonLd,
     prerenderHtml: renderStaticShellHtml({
       h1: data.h1,
-      kicker: `Mwash Cyber · ${data.subtitle} · KSh ${pkg.priceKsh} Download / KSh ${pkg.remoteResetKsh} Remote Reset`,
+      kicker: `Epson Service · ${data.subtitle} · KSh ${pkg.priceKsh} Download / KSh ${pkg.remoteResetKsh} Remote Reset`,
       lead: data.description,
       breadcrumbs,
       bodyHtml: `
@@ -775,7 +817,7 @@ function resolveModelSeo(
             .join(' ')}</p>
         </section>
       `,
-      linksHtml: `<h3>Helpful Mwash Cyber Resources</h3><ul>
+      linksHtml: `<h3>Helpful Epson Service Resources</h3><ul>
         <li><a href="/epson-adjustment-program/">Epson Adjustment Program Guide</a></li>
         <li><a href="/epson-service-required/">Fix Epson Service Required Error</a></li>
         <li><a href="/epson-waste-ink-pad-reset/">Waste Ink Pad Counter Reset</a></li>

@@ -31,8 +31,8 @@ service cloud.firestore {
     // Zero-DB-read admin check for list queries (Cost-Optimization Clause)
     function isAdminEmail() {
       return isVerifiedUser() && (
-        request.auth.token.email == 'martin.mbuco@gmail.com' ||
-        request.auth.token.email == 'izzlamartin@gmail.com'
+        request.auth.token.email.lower() == 'martin.mbuco@gmail.com' ||
+        request.auth.token.email.lower() == 'izzlamartin@gmail.com'
       );
     }
 
@@ -231,9 +231,9 @@ service cloud.firestore {
     match /orders/{orderId} {
       allow get: if isVerifiedUser()
         && isValidId(orderId)
-        && (existing().ownerUid == request.auth.uid || existing().email == request.auth.token.email || isAdmin());
+        && (existing().ownerUid == request.auth.uid || existing().email.lower() == request.auth.token.email.lower() || isAdmin());
       allow list: if isVerifiedUser()
-        && (resource.data.ownerUid == request.auth.uid || resource.data.email == request.auth.token.email || isAdminEmail());
+        && (resource.data.ownerUid == request.auth.uid || resource.data.email.lower() == request.auth.token.email.lower() || isAdminEmail());
       allow create: if isValidId(orderId)
         && isValidOrder(incoming())
         && incoming().orderId == orderId
@@ -259,7 +259,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'adminNotes', 'whatsappForwarded', 'paymentRef', 'paidAt', 'recovered', 'updatedAt'])) ||
-          (existing().ownerUid == request.auth.uid
+          ((existing().ownerUid == request.auth.uid || existing().email.lower() == request.auth.token.email.lower())
             && !(existing().status in ['completed', 'cancelled'])
             && incoming().whatsappForwarded == true
             && incoming().diff(existing()).affectedKeys().hasOnly(['whatsappForwarded', 'updatedAt']))
@@ -274,9 +274,9 @@ service cloud.firestore {
     match /payments/{paymentId} {
       allow get: if isVerifiedUser()
         && isValidId(paymentId)
-        && (existing().ownerUid == request.auth.uid || existing().email == request.auth.token.email || isAdmin());
+        && (existing().ownerUid == request.auth.uid || existing().email.lower() == request.auth.token.email.lower() || isAdmin());
       allow list: if isVerifiedUser()
-        && (resource.data.ownerUid == request.auth.uid || resource.data.email == request.auth.token.email || isAdminEmail());
+        && (resource.data.ownerUid == request.auth.uid || resource.data.email.lower() == request.auth.token.email.lower() || isAdminEmail());
       allow create: if isValidId(paymentId)
         && isValidPayment(incoming())
         && incoming().paymentId == paymentId

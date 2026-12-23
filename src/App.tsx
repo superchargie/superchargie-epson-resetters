@@ -37,7 +37,7 @@ import { ResetterModal } from './components/ResetterModal';
 import { DiagnosticPanel } from './components/DiagnosticPanel';
 import { RemoteRequestForm } from './components/RemoteRequestForm';
 import { CartCheckoutDrawer } from './components/CartCheckoutDrawer';
-import { onAuthStateChanged, type User } from 'firebase/auth';
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { FaqSection } from './components/FaqSection';
 import { AdminDashboardModal } from './components/AdminDashboardModal';
@@ -70,13 +70,20 @@ import {
 } from './lib/paystack';
 import {
   auth,
-  completeRedirectSignInIfPresent,
   db,
-  isAdminUser,
-  signInWithGoogle,
+  isAdminEmail,
   signOutUser,
   syncCustomerProfile,
 } from './lib/firebase';
+import {
+  bridgeAuth0ToFirebase,
+  fetchAuthStatus,
+  fetchMyVerifiedPaystackOrders,
+  logoutAuth0Session,
+  openAuth0SignInPopup,
+  type AppAuthUser,
+  type VerifiedPaystackOrderSummary,
+} from './lib/auth0Client';
 import {
   firestoreOrderToCompletedOrder,
   logUserActivity,
@@ -152,15 +159,19 @@ export default function App() {
   const [orders, setOrders] = useState<CompletedOrder[]>(() => loadOrders());
   const [uidOrders, setUidOrders] = useState<FirestoreOrderRecord[]>([]);
   const [emailOrders, setEmailOrders] = useState<FirestoreOrderRecord[]>([]);
+  const [paystackAccountOrders, setPaystackAccountOrders] = useState<VerifiedPaystackOrderSummary[]>([]);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerTab, setDrawerTab] = useState<'cart' | 'orders'>('cart');
-  const [currentUser, setCurrentUser] = useState<User | null>(null);
+  const [currentUser, setCurrentUser] = useState<AppAuthUser | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
   const [customResetters, setCustomResetters] = useState<ResetterPackage[]>([]);
   const [showAllModelsMobile, setShowAllModelsMobile] = useState(false);
 
-  const isAdmin = isAdminUser(currentUser);
+  const isAdmin = Boolean(
+    currentUser && isAdminEmail(currentUser.email, currentUser.emailVerified)
+  );
 
   const firestoreResetterIds = useMemo(
     () => new Set(customResetters.map((pkg) => pkg.id)),
@@ -192,21 +203,48 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Load Auth0 session on mount and bridge into Firebase Auth when oidc.auth0 is enabled
   useEffect(() => {
-    void completeRedirectSignInIfPresent();
-    const unsubAuth = onAuthStateChanged(auth, (user) => {
-      setCurrentUser(user);
-      if (user) {
-        setAuthError(null);
-        void syncCustomerProfile(user).catch(() => {});
+    let active = true;
+    const unsubFb = onAuthStateChanged(auth, (fbUser) => {
+      if (!active) return;
+      setFirebaseUser(fbUser);
+      if (fbUser) {
+        void syncCustomerProfile(fbUser).catch(() => {});
       }
     });
-    return () => unsubAuth();
+
+    void (async () => {
+      const status = await fetchAuthStatus();
+      if (!active) return;
+      if (status.authenticated && status.user) {
+        setCurrentUser(status.user);
+        setAuthError(null);
+        void bridgeAuth0ToFirebase();
+        const verifiedOrders = await fetchMyVerifiedPaystackOrders();
+        if (active) setPaystackAccountOrders(verifiedOrders);
+      } else {
+        setCurrentUser(null);
+        setPaystackAccountOrders([]);
+      }
+    })();
+
+    return () => {
+      active = false;
+      unsubFb();
+    };
   }, []);
 
-  // Keep signed-in users' purchased products synced live from Firestore across all devices/sessions
+  // Keep signed-in users' purchased products synced live from Firestore when OIDC bridge is active
   useEffect(() => {
-    if (!currentUser || !currentUser.emailVerified) {
+    const activeFbUser = firebaseUser;
+    const verifiedEmail = (
+      currentUser?.emailVerified ? currentUser.email : activeFbUser?.emailVerified ? activeFbUser.email : ''
+    )
+      ?.trim()
+      .toLowerCase();
+
+    if (!activeFbUser || !activeFbUser.emailVerified) {
       setUidOrders([]);
       setEmailOrders([]);
       return;
@@ -214,7 +252,7 @@ export default function App() {
 
     const uidQuery = query(
       collection(db, 'orders'),
-      where('ownerUid', '==', currentUser.uid)
+      where('ownerUid', '==', activeFbUser.uid)
     );
     const unsubUid = onSnapshot(
       uidQuery,
@@ -226,12 +264,11 @@ export default function App() {
       }
     );
 
-    const normalizedEmail = (currentUser.email || '').trim().toLowerCase();
     let unsubEmail: (() => void) | null = null;
-    if (normalizedEmail) {
+    if (verifiedEmail) {
       const emailQuery = query(
         collection(db, 'orders'),
-        where('email', '==', normalizedEmail)
+        where('email', '==', verifiedEmail)
       );
       unsubEmail = onSnapshot(
         emailQuery,
@@ -250,7 +287,7 @@ export default function App() {
       unsubUid();
       if (unsubEmail) unsubEmail();
     };
-  }, [currentUser]);
+  }, [firebaseUser, currentUser]);
 
   // Log initial page view, auto-recover Paystack redirect callbacks, and sync unrecorded local orders
   useEffect(() => {
@@ -447,12 +484,12 @@ export default function App() {
 
   const selectModelPage = (model: string) => {
     const targetPath = getModelPath(model);
-    void recordFormSubmission(currentUser, {
+    void recordFormSubmission(auth.currentUser, {
       formType: 'catalog_search',
       printerModel: model.trim(),
       status: 'selected',
     });
-    void logUserActivity(currentUser, {
+    void logUserActivity(auth.currentUser, {
       action: 'model_select',
       details: `Opened dedicated page for Epson ${model.trim()}`,
       model: model.trim(),
@@ -496,6 +533,62 @@ export default function App() {
       }
     }
 
+    // Include verified Paystack EPS-* purchases fetched for this Auth0 account email
+    for (const ps of paystackAccountOrders) {
+      const refKey = (ps.reference || '').trim().toLowerCase();
+      if (refKey && refToOrderId.has(refKey)) continue;
+      const items: CartItem[] =
+        ps.items && ps.items.length > 0
+          ? ps.items.map((it, idx) => {
+              const model = (it.model || 'L3210').trim();
+              const matchedPkg =
+                allResetters.find((p) => p.id === it.packageId) ||
+                allResetters.find((p) =>
+                  p.allSupportedModels.some((m) => m.toUpperCase() === model.toUpperCase())
+                );
+              return {
+                key: `${matchedPkg?.id || it.packageId || 'ps'}:${model}:${it.type || 'download'}:${idx}`,
+                packageId: matchedPkg?.id || it.packageId || 'direct-order',
+                title: it.title || matchedPkg?.title || `Epson ${model} Adjustment Program`,
+                model,
+                type: it.type === 'remote' ? 'remote' : 'download',
+                unitPriceKsh:
+                  it.unitPriceKsh ||
+                  (it.type === 'remote' ? ANYDESK_RESET_PRICE_KSH : RESETTER_PRICE_KSH),
+                quantity: it.qty || it.quantity || 1,
+                downloadUrl: matchedPkg?.downloadUrl,
+                instructionsPdfUrl: matchedPkg?.instructionsPdfUrl,
+              };
+            })
+          : [
+              {
+                key: `ps-fallback-${ps.reference}`,
+                packageId: 'direct-order',
+                title: `Epson Adjustment Program (${ps.reference})`,
+                model: 'L3210',
+                type: 'download',
+                unitPriceKsh: ps.amountKsh || RESETTER_PRICE_KSH,
+                quantity: 1,
+              },
+            ];
+
+      byOrderId.set(ps.orderId, {
+        orderId: ps.orderId,
+        createdAt: ps.paidAt,
+        customerName: ps.customerName,
+        phone: ps.phone,
+        email: ps.email,
+        mpesaRef: ps.reference,
+        anydeskId: ps.anydeskId || undefined,
+        items,
+        totalKsh: ps.amountKsh,
+        status: 'paid',
+        paymentMethod: 'paystack',
+        source: 'paystack_verified',
+      });
+      if (refKey) refToOrderId.set(refKey, ps.orderId);
+    }
+
     // Authoritative Firestore records take precedence (cross-device purchases + live status unlocks)
     const firestoreRawMap = new Map<string, FirestoreOrderRecord>();
     for (const rec of [...uidOrders, ...emailOrders]) {
@@ -517,7 +610,7 @@ export default function App() {
     return Array.from(byOrderId.values()).sort(
       (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
     );
-  }, [orders, uidOrders, emailOrders, allResetters, currentUser]);
+  }, [orders, uidOrders, emailOrders, paystackAccountOrders, allResetters, currentUser]);
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -567,12 +660,12 @@ export default function App() {
     setSearchQuery(q);
     setActiveSeries('all');
     if (q) {
-      void recordFormSubmission(currentUser, {
+      void recordFormSubmission(auth.currentUser, {
         formType: 'hero_search',
         printerModel: q,
         status: 'submitted',
       });
-      void logUserActivity(currentUser, {
+      void logUserActivity(auth.currentUser, {
         action: 'hero_search',
         details: `Searched printer model "${q}" in hero`,
         model: q,
@@ -583,7 +676,7 @@ export default function App() {
 
   const handleBookInForm = (model: string, mode: OrderItemType) => {
     setFormPrefill({ model, mode });
-    void logUserActivity(currentUser, {
+    void logUserActivity(auth.currentUser, {
       action: 'jump_to_order_form',
       details: `Jumped to order form (${mode}) for ${model || 'custom model'}`,
       model: model || undefined,
@@ -621,7 +714,7 @@ export default function App() {
       ];
     });
 
-    void logUserActivity(currentUser, {
+    void logUserActivity(auth.currentUser, {
       action: 'add_to_cart',
       details: `Added Epson ${model} (${type}) to cart`,
       model,
@@ -676,7 +769,7 @@ export default function App() {
       setCart([]);
     }
     markLocalOrderSynced(order.orderId);
-    void saveOrderToFirestore(currentUser, order, paymentMethod, {
+    void saveOrderToFirestore(auth.currentUser, order, paymentMethod, {
       source: paymentMethod === 'whatsapp' ? 'cart_whatsapp' : 'cart_paystack',
       paidAt: meta?.paidAt,
     });
@@ -694,7 +787,7 @@ export default function App() {
       return exists ? prev : [order, ...prev];
     });
     markLocalOrderSynced(order.orderId);
-    void saveOrderToFirestore(currentUser, order, paymentMethod, {
+    void saveOrderToFirestore(auth.currentUser, order, paymentMethod, {
       source: paymentMethod === 'whatsapp' ? 'direct_whatsapp' : 'direct_paystack',
       paidAt: meta?.paidAt,
     });
@@ -703,17 +796,26 @@ export default function App() {
   const handleSignIn = async () => {
     setAuthError(null);
     try {
-      await signInWithGoogle();
+      const user = await openAuth0SignInPopup();
+      setCurrentUser(user);
+      void bridgeAuth0ToFirebase();
+      const verifiedOrders = await fetchMyVerifiedPaystackOrders();
+      setPaystackAccountOrders(verifiedOrders);
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : 'Google Sign-In could not be completed.';
+        err instanceof Error ? err.message : 'Auth0 sign-in could not be completed.';
       setAuthError(msg);
       setDrawerOpen(true);
     }
   };
 
   const handleSignOut = async () => {
+    await logoutAuth0Session();
     await signOutUser();
+    setCurrentUser(null);
+    setPaystackAccountOrders([]);
+    setUidOrders([]);
+    setEmailOrders([]);
     setAdminOpen(false);
   };
 
@@ -736,14 +838,14 @@ export default function App() {
           >
             <img
               src={BRAND_LOGO}
-              alt="Reset Epson by Mwash Cyber logo"
+              alt="Epson Service logo"
               className="h-9 w-9 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
             />
             <span className="flex flex-col leading-tight">
               <span className="font-display text-base sm:text-lg font-bold tracking-tight text-slate-900">
-                Epson Resetters
+                Epson Service
               </span>
-              <span className="text-[10px] font-medium text-slate-500">by Mwash Cyber</span>
+              <span className="text-[10px] font-medium text-slate-500">epsonservice.co.ke</span>
             </span>
           </a>
 
@@ -928,7 +1030,7 @@ export default function App() {
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
               <div className="lg:col-span-6 flex flex-col justify-center">
                 <p className="text-xs font-medium text-slate-500">
-                  Mwash Cyber · Independent Epson Adjustment Program Portal · Instant Downloads
+                  Epson Service · Independent AdjProg Resetters, Diagnostics &amp; Remote Support
                 </p>
 
                 <h1
@@ -1260,7 +1362,7 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           setSelectedPackage(pkg);
-                          void logUserActivity(currentUser, {
+                          void logUserActivity(auth.currentUser, {
                             action: 'package_open',
                             details: `Opened package details: ${pkg.title}`,
                             model: pkg.primaryModels[0],
@@ -1530,7 +1632,7 @@ export default function App() {
                       Epson Support Guides &amp; Service Resources
                     </h2>
                     <p className="mt-1.5 text-sm text-slate-600">
-                      Explore dedicated Mwash Cyber resources for Epson Service Required errors,
+                      Explore dedicated Epson Service resources for Service Required errors,
                       waste ink counter resets, Kenya AnyDesk remote help, and model walkthroughs.
                     </p>
                   </div>
@@ -1596,12 +1698,12 @@ export default function App() {
             <div className="flex items-center gap-3">
               <img
                 src={BRAND_LOGO}
-                alt="Reset Epson by Mwash Cyber"
+                alt="Epson Service"
                 className="h-10 w-10 rounded-lg object-cover border border-slate-200 bg-white shrink-0"
               />
               <div>
                 <p className="font-display text-base font-bold text-slate-900">
-                  Epson Resetters · Mwash Cyber
+                  Epson Service · epsonservice.co.ke
                 </p>
                 <p className="mt-0.5 text-xs text-slate-500">
                   Independent Epson Adjustment Programs (KSh {RESETTER_PRICE_KSH}) &amp; AnyDesk Remote
@@ -1754,10 +1856,10 @@ export default function App() {
 
           <div className="pt-4 border-t border-slate-200/80 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-slate-500">
             <p>
-              Epson and EcoTank are trademarks of Seiko Epson Corporation. Independent printer
-              maintenance utility storefront by Mwash Cyber.
+              Epson and EcoTank are trademarks of Seiko Epson Corporation. Epson Service is an
+              independent printer resetter and remote maintenance provider operated by Mwash Cyber.
             </p>
-            <p className="tabular-nums">© {new Date().getFullYear()} Mwash Cyber · Epson Resetters</p>
+            <p className="tabular-nums">© {new Date().getFullYear()} Epson Service · epsonservice.co.ke</p>
           </div>
         </div>
       </footer>
@@ -1850,7 +1952,7 @@ export default function App() {
             target="_blank"
             rel="noopener noreferrer"
             onClick={() =>
-              void logUserActivity(currentUser, {
+              void logUserActivity(auth.currentUser, {
                 action: 'whatsapp_chat',
                 details: 'Tapped mobile sticky WhatsApp chat button',
               })
@@ -1872,7 +1974,7 @@ export default function App() {
         rel="noopener noreferrer"
         aria-label="Chat with us on WhatsApp"
         onClick={() =>
-          void logUserActivity(currentUser, {
+          void logUserActivity(auth.currentUser, {
             action: 'whatsapp_chat',
             details: 'Clicked desktop floating WhatsApp chat button',
           })

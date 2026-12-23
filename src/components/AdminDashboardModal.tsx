@@ -20,7 +20,7 @@ import {
   Users,
   X,
 } from 'lucide-react';
-import { auth, db, handleFirestoreError, OperationType } from '../lib/firebase';
+import { auth, db } from '../lib/firebase';
 import {
   adminDeleteOrder,
   adminDeleteResetter,
@@ -120,8 +120,10 @@ export function AdminDashboardModal({
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
   const [savingResetter, setSavingResetter] = useState(false);
 
+  const isFirebaseBridged = Boolean(auth.currentUser?.emailVerified);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !isFirebaseBridged) return;
 
     const ordersQuery = query(collection(db, 'orders'), orderBy('createdAt', 'desc'));
     const unsubOrders = onSnapshot(
@@ -129,7 +131,7 @@ export function AdminDashboardModal({
       (snap) => {
         setOrders(snap.docs.map((d) => d.data() as FirestoreOrderRecord));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'orders')
+      (err) => console.warn('Admin orders listener warning:', err.message)
     );
 
     const paymentsQuery = query(collection(db, 'payments'), orderBy('createdAt', 'desc'));
@@ -138,7 +140,7 @@ export function AdminDashboardModal({
       (snap) => {
         setPayments(snap.docs.map((d) => d.data() as FirestorePaymentRecord));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'payments')
+      (err) => console.warn('Admin payments listener warning:', err.message)
     );
 
     const formsQuery = query(collection(db, 'formSubmissions'), orderBy('createdAt', 'desc'));
@@ -147,7 +149,7 @@ export function AdminDashboardModal({
       (snap) => {
         setFormSubmissions(snap.docs.map((d) => d.data() as FirestoreFormSubmissionRecord));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'formSubmissions')
+      (err) => console.warn('Admin formSubmissions listener warning:', err.message)
     );
 
     const activityQuery = query(
@@ -160,7 +162,7 @@ export function AdminDashboardModal({
       (snap) => {
         setActivityLogs(snap.docs.map((d) => d.data() as FirestoreActivityLogRecord));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'activityLogs')
+      (err) => console.warn('Admin activityLogs listener warning:', err.message)
     );
 
     const customersQuery = query(collection(db, 'customers'), orderBy('createdAt', 'desc'));
@@ -169,7 +171,7 @@ export function AdminDashboardModal({
       (snap) => {
         setCustomers(snap.docs.map((d) => d.data() as FirestoreCustomerRecord));
       },
-      (err) => handleFirestoreError(err, OperationType.LIST, 'customers')
+      (err) => console.warn('Admin customers listener warning:', err.message)
     );
 
     return () => {
@@ -179,7 +181,7 @@ export function AdminDashboardModal({
       unsubActivity();
       unsubCustomers();
     };
-  }, [isOpen]);
+  }, [isOpen, isFirebaseBridged]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -261,7 +263,7 @@ export function AdminDashboardModal({
       name: string;
       email: string;
       phone: string;
-      accountType: 'Google Account' | 'Guest Buyer' | 'Paystack Recovered' | 'Form Lead';
+      accountType: 'Verified Account' | 'Guest Buyer' | 'Paystack Recovered' | 'Form Lead';
       orderIds: Set<string>;
       paidOrderIds: Set<string>;
       totalSpentKsh: number;
@@ -338,7 +340,7 @@ export function AdminDashboardModal({
         if ((!entry.phone || entry.phone === 'N/A') && cleanPhone && cleanPhone !== 'N/A') {
           entry.phone = cleanPhone;
         }
-        if (accountType === 'Google Account') entry.accountType = 'Google Account';
+        if (accountType === 'Verified Account') entry.accountType = 'Verified Account';
         else if (accountType === 'Guest Buyer' && entry.accountType === 'Form Lead') {
           entry.accountType = 'Guest Buyer';
         }
@@ -358,23 +360,23 @@ export function AdminDashboardModal({
       return entry;
     };
 
-    // 1. Registered Google accounts
+    // 1. Registered verified accounts (Auth0 & legacy Google)
     for (const c of customers) {
       upsert(
         c.uid,
         c.displayName,
         c.email,
         c.phone,
-        'Google Account',
+        'Verified Account',
         c.lastOrderAt || c.updatedAt || c.createdAt
       );
     }
 
-    // 2. All recorded orders (Google, Guest, WhatsApp, Recovered)
+    // 2. All recorded orders (Verified, Guest, WhatsApp, Recovered)
     for (const o of orders) {
       const type: CustomerSummary['accountType'] =
         o.ownerUid && o.ownerUid !== 'guest' && o.ownerUid !== 'recovered'
-          ? 'Google Account'
+          ? 'Verified Account'
           : o.recovered
           ? 'Paystack Recovered'
           : 'Guest Buyer';
@@ -402,7 +404,7 @@ export function AdminDashboardModal({
     for (const p of payments) {
       const type: CustomerSummary['accountType'] =
         p.ownerUid && p.ownerUid !== 'guest' && p.ownerUid !== 'recovered'
-          ? 'Google Account'
+          ? 'Verified Account'
           : p.status === 'recovered'
           ? 'Paystack Recovered'
           : 'Guest Buyer';
@@ -417,7 +419,7 @@ export function AdminDashboardModal({
       if (!f.customerName && !f.email && !f.phone) continue;
       const type: CustomerSummary['accountType'] =
         f.ownerUid && f.ownerUid !== 'guest' && f.ownerUid !== 'recovered'
-          ? 'Google Account'
+          ? 'Verified Account'
           : 'Form Lead';
       const entry = upsert(f.ownerUid, f.customerName, f.email, f.phone, type, f.createdAt);
       if (entry && f.printerModel) entry.models.add(f.printerModel);
@@ -462,15 +464,10 @@ export function AdminDashboardModal({
     setRecoveryError(null);
     setRecoverySuccess(null);
     if (switchToPaymentsTab) setTab('payments');
-    const user = auth.currentUser;
-    if (!user) {
-      setRecoveryError('Sign in as admin to scan Paystack transactions.');
-      return;
-    }
 
     setScanningPaystack(true);
     try {
-      const token = await user.getIdToken();
+      const token = auth.currentUser ? await auth.currentUser.getIdToken().catch(() => null) : null;
       const rawTxs = await fetchPaystackTransactions(token, 100);
       const txs = rawTxs.filter((tx) => /^EPS-\d+/i.test(tx.reference.trim()));
       setPaystackLedger(txs);
@@ -826,6 +823,28 @@ export function AdminDashboardModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+          {!isFirebaseBridged && (
+            <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+              <div className="space-y-0.5">
+                <p className="font-semibold">
+                  Signed in via Auth0 · Live Paystack Ledger Ready
+                </p>
+                <p className="text-amber-900/90 leading-relaxed">
+                  Click &ldquo;Scan Paystack&rdquo; in the Payments &amp; Recovery tab to inspect
+                  all portal transactions right away. To stream legacy Firestore orders, forms, and
+                  catalog editing live here, enable the <strong>oidc.auth0</strong> provider in
+                  Firebase Console.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => void handleScanPaystack(true)}
+                className="shrink-0 rounded-lg bg-amber-900 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-950 transition-colors"
+              >
+                Scan Paystack Now
+              </button>
+            </div>
+          )}
           {tab === 'orders' && (
             <div className="space-y-4">
               {/* Recovery Banner on Orders Tab */}
@@ -1384,7 +1403,7 @@ export function AdminDashboardModal({
                     Customer Directory ({unifiedCustomers.length})
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-500">
-                    Combines signed-in Google accounts, guest buyers, WhatsApp orders, and recovered
+                    Combines verified Auth0 &amp; legacy accounts, guest buyers, WhatsApp orders, and recovered
                     Paystack customers.
                   </p>
                 </div>
@@ -1428,7 +1447,7 @@ export function AdminDashboardModal({
                         const waHref =
                           waPhone.length >= 9
                             ? `https://wa.me/${waPhone}?text=${encodeURIComponent(
-                                `Hello ${c.name}, thank you for contacting Mwash Cyber Epson Resetters.`
+                                `Hello ${c.name}, thank you for contacting Epson Service (epsonservice.co.ke).`
                               )}`
                             : null;
                         return (
@@ -1437,7 +1456,7 @@ export function AdminDashboardModal({
                               <p className="font-medium text-slate-900">{c.name}</p>
                               <span
                                 className={`mt-1 inline-block rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                                  c.accountType === 'Google Account'
+                                  c.accountType === 'Verified Account'
                                     ? 'bg-[#003399]/10 text-[#003399]'
                                     : c.accountType === 'Paystack Recovered'
                                     ? 'bg-amber-50 text-amber-800 border border-amber-200'

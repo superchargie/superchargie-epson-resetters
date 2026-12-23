@@ -44,7 +44,7 @@ export function ModelLandingPage({
 
   const activePrice = selectedOption === 'download' ? pkg.priceKsh : pkg.remoteResetKsh;
   const whatsappHelpUrl = buildWhatsAppChatUrl(
-    `Hello Mwash Cyber, I need help resetting my Epson ${model} printer (Waste Ink Counter / Service Required).`
+    `Hello Epson Service, I need help resetting my Epson ${model} printer (Waste Ink Counter / Service Required).`
   );
 
   return (
@@ -97,7 +97,7 @@ export function ModelLandingPage({
             <p className="mt-3 text-sm sm:text-base leading-relaxed text-slate-600">
               {pkg.notes} Fix Epson {model} Service Required lockouts, alternating red blinking
               lights, and waste ink pad counter overflow safely over USB with verified software or
-              live AnyDesk technician assistance from Mwash Cyber.
+              live AnyDesk technician assistance from Epson Service.
             </p>
           </header>
 
@@ -164,7 +164,7 @@ export function ModelLandingPage({
                   <tr>
                     <td className="py-2.5 pr-3 font-medium text-slate-900">How It Runs</td>
                     <td className="py-2.5 px-3">Download ZIP + PDF guide &amp; run on Windows</td>
-                    <td className="py-2.5 pl-3">Mwash Cyber technician resets live via AnyDesk</td>
+                    <td className="py-2.5 pl-3">Epson Service technician resets live via AnyDesk</td>
                   </tr>
                   <tr>
                     <td className="py-2.5 pr-3 font-medium text-slate-900">Reuse Limit</td>
@@ -282,7 +282,7 @@ export function ModelLandingPage({
           <div className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6 space-y-5">
             <div className="border-b border-slate-100 pb-4">
               <p className="text-xs font-medium text-slate-500">
-                Mwash Cyber · Verified Model Option
+                Epson Service · Verified Model Option
               </p>
               <div className="mt-1 flex items-baseline justify-between gap-3">
                 <h2 className="text-lg font-bold text-slate-900">Epson {model}</h2>
@@ -335,7 +335,7 @@ export function ModelLandingPage({
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-slate-600">
-                  Mwash Cyber technician connects via AnyDesk and resets your Epson {model} live.
+                  Epson Service technician connects via AnyDesk and resets your Epson {model} live.
                 </p>
               </button>
             </div>
@@ -375,7 +375,7 @@ export function ModelLandingPage({
 
             <p className="text-[11px] leading-relaxed text-slate-500 border-t border-slate-100 pt-3">
               Accepted payments: M-Pesa &amp; Card via Paystack (KES) or WhatsApp support. Purchased
-              downloads remain accessible anytime inside your signed-in Mwash Cyber account.
+              downloads remain accessible anytime inside your signed-in Epson Service account.
             </p>
           </div>
 
@@ -438,7 +438,7 @@ export function ModelLandingPage({
                 Related Verified Epson Models
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
-                Other {data.categoryMeta.name} models with dedicated Mwash Cyber resetter pages.
+                Other {data.categoryMeta.name} models with dedicated Epson Service resetter pages.
               </p>
             </div>
             <a

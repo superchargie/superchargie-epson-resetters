@@ -57,6 +57,30 @@
       ]
     }
   ],
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "resetepson.mwashcyber.co.ke"
+        }
+      ],
+      "destination": "https://epsonservice.co.ke/:path*",
+      "permanent": true
+    },
+    {
+      "source": "/:path*",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.epsonservice.co.ke"
+        }
+      ],
+      "destination": "https://epsonservice.co.ke/:path*",
+      "permanent": true
+    }
+  ],
   "rewrites": [
     {
       "source": "/sitemap.xml",

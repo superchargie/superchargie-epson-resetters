@@ -7,7 +7,8 @@ import {
   Loader2,
   MessageCircle,
 } from 'lucide-react';
-import { type User } from 'firebase/auth';
+import { auth } from '../lib/firebase';
+import { type AppAuthUser } from '../lib/auth0Client';
 import {
   ANYDESK_RESET_PRICE_KSH,
   RESETTER_PRICE_KSH,
@@ -40,7 +41,7 @@ import {
 interface RemoteRequestFormProps {
   prefillModel: string;
   prefillMode: OrderItemType;
-  currentUser: User | null;
+  currentUser: AppAuthUser | null;
   onOrderCreated: (
     order: CompletedOrder,
     paymentMethod?: 'paystack' | 'whatsapp',
@@ -133,7 +134,7 @@ export function RemoteRequestForm({
 
     clearPendingPaystackSnapshot();
 
-    void recordPaymentToFirestore(currentUser, {
+    void recordPaymentToFirestore(auth.currentUser, {
       paymentId: reference,
       orderId: order.orderId,
       provider: 'paystack',
@@ -149,7 +150,7 @@ export function RemoteRequestForm({
       paidAt: verifyResult?.paidAt || new Date().toISOString(),
     });
 
-    void recordFormSubmission(currentUser, {
+    void recordFormSubmission(auth.currentUser, {
       formType: 'direct_paystack',
       customerName: order.customerName,
       phone: order.phone,
@@ -163,7 +164,7 @@ export function RemoteRequestForm({
       status: 'completed',
     });
 
-    void logUserActivity(currentUser, {
+    void logUserActivity(auth.currentUser, {
       action: 'paystack_verified',
       details: `Verified direct Paystack payment ${reference} for Epson ${cleanModel}`,
       model: cleanModel,
@@ -251,7 +252,7 @@ export function RemoteRequestForm({
         createdAt: new Date().toISOString(),
       });
 
-      void recordPaymentToFirestore(currentUser, {
+      void recordPaymentToFirestore(auth.currentUser, {
         paymentId: `INIT_${init.reference}`,
         provider: 'paystack',
         reference: init.reference,
@@ -264,7 +265,7 @@ export function RemoteRequestForm({
         itemsSummary: singleItem.title,
       });
 
-      void recordFormSubmission(currentUser, {
+      void recordFormSubmission(auth.currentUser, {
         formType: 'direct_paystack',
         customerName: name.trim(),
         phone: phone.trim(),
@@ -278,7 +279,7 @@ export function RemoteRequestForm({
         status: 'payment_started',
       });
 
-      void logUserActivity(currentUser, {
+      void logUserActivity(auth.currentUser, {
         action: 'paystack_init',
         details: `Started direct Paystack checkout ${init.reference} for Epson ${cleanModel} (${serviceMode})`,
         model: cleanModel,
@@ -334,7 +335,7 @@ export function RemoteRequestForm({
       paymentMethod: 'whatsapp',
     };
 
-    void recordFormSubmission(currentUser, {
+    void recordFormSubmission(auth.currentUser, {
       formType: 'direct_whatsapp',
       customerName: waOrder.customerName,
       phone: waOrder.phone,
@@ -348,7 +349,7 @@ export function RemoteRequestForm({
       status: 'whatsapp_opened',
     });
 
-    void recordPaymentToFirestore(currentUser, {
+    void recordPaymentToFirestore(auth.currentUser, {
       paymentId: `WA_${orderId}`,
       orderId,
       provider: 'whatsapp',
@@ -363,7 +364,7 @@ export function RemoteRequestForm({
       itemsSummary: singleItem.title,
     });
 
-    void logUserActivity(currentUser, {
+    void logUserActivity(auth.currentUser, {
       action: 'whatsapp_order',
       details: `Placed direct WhatsApp order ${orderId} for Epson ${cleanModel} (${serviceMode})`,
       model: cleanModel,
@@ -430,7 +431,7 @@ export function RemoteRequestForm({
             rel="noopener noreferrer"
             onClick={() => {
               void markOrderForwardedToWhatsApp(createdOrder.orderId);
-              void logUserActivity(currentUser, {
+              void logUserActivity(auth.currentUser, {
                 action: 'whatsapp_forward',
                 details: `Forwarded direct paid order ${createdOrder.orderId} via WhatsApp`,
                 model: primaryItem.model,
@@ -447,7 +448,7 @@ export function RemoteRequestForm({
           <button
             type="button"
             onClick={() => {
-              void logUserActivity(currentUser, {
+              void logUserActivity(auth.currentUser, {
                 action: 'download_pdf',
                 details: `Downloaded setup guide PDF for ${createdOrder.orderId}`,
                 model: primaryItem.model,

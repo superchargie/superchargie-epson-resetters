@@ -22,7 +22,8 @@ import {
   type CartItem,
   type CompletedOrder,
 } from '../types/orders';
-import { type User } from 'firebase/auth';
+import { auth } from '../lib/firebase';
+import { type AppAuthUser } from '../lib/auth0Client';
 import {
   buildWhatsAppChatUrl,
   buildWhatsAppOrderMessage,
@@ -49,7 +50,7 @@ interface CartCheckoutDrawerProps {
   cart: CartItem[];
   orders: CompletedOrder[];
   allResetters: ResetterPackage[];
-  currentUser: User | null;
+  currentUser: AppAuthUser | null;
   isAdmin: boolean;
   authError: string | null;
   onSignIn: () => Promise<void>;
@@ -153,7 +154,7 @@ export function CartCheckoutDrawer({
 
     clearPendingPaystackSnapshot();
 
-    void recordPaymentToFirestore(currentUser, {
+    void recordPaymentToFirestore(auth.currentUser, {
       paymentId: reference,
       orderId: newOrder.orderId,
       provider: 'paystack',
@@ -169,7 +170,7 @@ export function CartCheckoutDrawer({
       paidAt: verifyResult?.paidAt || new Date().toISOString(),
     });
 
-    void recordFormSubmission(currentUser, {
+    void recordFormSubmission(auth.currentUser, {
       formType: 'cart_paystack',
       customerName: newOrder.customerName,
       phone: newOrder.phone,
@@ -182,7 +183,7 @@ export function CartCheckoutDrawer({
       status: 'completed',
     });
 
-    void logUserActivity(currentUser, {
+    void logUserActivity(auth.currentUser, {
       action: 'paystack_verified',
       details: `Verified Paystack cart payment ${reference} (${cartSummary})`,
       model: cart[0]?.model,
@@ -272,7 +273,7 @@ export function CartCheckoutDrawer({
         createdAt: new Date().toISOString(),
       });
 
-      void recordPaymentToFirestore(currentUser, {
+      void recordPaymentToFirestore(auth.currentUser, {
         paymentId: `INIT_${init.reference}`,
         provider: 'paystack',
         reference: init.reference,
@@ -285,7 +286,7 @@ export function CartCheckoutDrawer({
         itemsSummary: cartSummary || 'Epson Resetter Cart Order',
       });
 
-      void recordFormSubmission(currentUser, {
+      void recordFormSubmission(auth.currentUser, {
         formType: 'cart_paystack',
         customerName: customerName.trim(),
         phone: phone.trim(),
@@ -298,7 +299,7 @@ export function CartCheckoutDrawer({
         status: 'payment_started',
       });
 
-      void logUserActivity(currentUser, {
+      void logUserActivity(auth.currentUser, {
         action: 'paystack_init',
         details: `Started Paystack checkout ${init.reference} (${cartSummary})`,
         model: cart[0]?.model,
@@ -355,7 +356,7 @@ export function CartCheckoutDrawer({
       paymentMethod: 'whatsapp',
     };
 
-    void recordFormSubmission(currentUser, {
+    void recordFormSubmission(auth.currentUser, {
       formType: 'cart_whatsapp',
       customerName: newOrder.customerName,
       phone: newOrder.phone,
@@ -368,7 +369,7 @@ export function CartCheckoutDrawer({
       status: 'whatsapp_opened',
     });
 
-    void recordPaymentToFirestore(currentUser, {
+    void recordPaymentToFirestore(auth.currentUser, {
       paymentId: `WA_${orderId}`,
       orderId,
       provider: 'whatsapp',
@@ -383,7 +384,7 @@ export function CartCheckoutDrawer({
       itemsSummary: cartSummary || 'Epson Resetter WhatsApp Order',
     });
 
-    void logUserActivity(currentUser, {
+    void logUserActivity(auth.currentUser, {
       action: 'whatsapp_order',
       details: `Placed WhatsApp cart order ${orderId} (${cartSummary})`,
       model: cart[0]?.model,
@@ -399,7 +400,7 @@ export function CartCheckoutDrawer({
     try {
       await navigator.clipboard.writeText(whatsappMessage);
       setCopiedWhatsApp(true);
-      void logUserActivity(currentUser, {
+      void logUserActivity(auth.currentUser, {
         action: 'whatsapp_copy',
         details: `Copied WhatsApp cart order message (${cartSummary})`,
         model: cart[0]?.model,
@@ -491,14 +492,14 @@ export function CartCheckoutDrawer({
           ) : (
             <>
               <span className="text-slate-600">
-                Sign in to access your purchased products anytime
+                Sign in with Auth0 to access your purchased products anytime
               </span>
               <button
                 type="button"
                 onClick={() => void onSignIn()}
                 className="font-semibold text-[#003399] hover:underline whitespace-nowrap"
               >
-                Sign in with Google
+                Sign in with Auth0
               </button>
             </>
           )}
@@ -862,8 +863,8 @@ export function CartCheckoutDrawer({
               </h3>
               <p className="mt-1.5 text-sm text-slate-600 max-w-xs mx-auto">
                 {currentUser
-                  ? 'Orders placed with your account or matching your Google email appear here permanently.'
-                  : 'Verified Paystack purchases and AnyDesk tickets appear here. Sign in with Google to access your purchases from any device.'}
+                  ? 'Orders placed with your account or matching your verified Auth0 email appear here permanently.'
+                  : 'Verified Paystack purchases and AnyDesk tickets appear here. Sign in with Auth0 to access all your previous and new purchases from any device.'}
               </p>
               {!currentUser && (
                 <button
@@ -871,7 +872,7 @@ export function CartCheckoutDrawer({
                   onClick={() => void onSignIn()}
                   className="mt-5 rounded-lg border border-[#003399] bg-white px-4 py-2 text-xs font-semibold text-[#003399] hover:bg-[#003399]/5 transition-colors"
                 >
-                  Sign in with Google to Load Account Products
+                  Sign in with Auth0 to Load Account Products
                 </button>
               )}
             </div>
@@ -918,7 +919,7 @@ export function CartCheckoutDrawer({
                         rel="noopener noreferrer"
                         onClick={() => {
                           void markOrderForwardedToWhatsApp(latestOrder.orderId);
-                          void logUserActivity(currentUser, {
+                          void logUserActivity(auth.currentUser, {
                             action: 'whatsapp_forward',
                             details: `Forwarded paid order ${latestOrder.orderId} to WhatsApp`,
                             orderId: latestOrder.orderId,
@@ -1041,7 +1042,7 @@ export function CartCheckoutDrawer({
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={() =>
-                                      void logUserActivity(currentUser, {
+                                      void logUserActivity(auth.currentUser, {
                                         action: 'download_file',
                                         details: `Clicked Download File for Epson ${item.model} (${order.orderId})`,
                                         model: item.model,
@@ -1061,7 +1062,7 @@ export function CartCheckoutDrawer({
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     onClick={() =>
-                                      void logUserActivity(currentUser, {
+                                      void logUserActivity(auth.currentUser, {
                                         action: 'download_pdf',
                                         details: `Opened PDF Guide for Epson ${item.model} (${order.orderId})`,
                                         model: item.model,
@@ -1081,7 +1082,7 @@ export function CartCheckoutDrawer({
                                   <button
                                     type="button"
                                     onClick={() => {
-                                      void logUserActivity(currentUser, {
+                                      void logUserActivity(auth.currentUser, {
                                         action: 'download_pdf',
                                         details: `Generated PDF guide for Epson ${item.model} (${order.orderId})`,
                                         model: item.model,
@@ -1120,7 +1121,7 @@ export function CartCheckoutDrawer({
                       rel="noopener noreferrer"
                       onClick={() => {
                         void markOrderForwardedToWhatsApp(order.orderId);
-                        void logUserActivity(currentUser, {
+                        void logUserActivity(auth.currentUser, {
                           action: 'whatsapp_forward',
                           details: `Forwarded order ${order.orderId} via WhatsApp`,
                           orderId: order.orderId,

@@ -169,13 +169,16 @@ export async function verifyPaystackPayment(reference: string): Promise<Paystack
 }
 
 export async function fetchPaystackTransactions(
-  idToken: string,
+  idToken?: string | null,
   perPage = 100
 ): Promise<PaystackLedgerTransaction[]> {
+  const headers: Record<string, string> = {};
+  if (idToken) {
+    headers['Authorization'] = `Bearer ${idToken}`;
+  }
   const res = await fetch(`/api/paystack/transactions?perPage=${perPage}`, {
-    headers: {
-      Authorization: `Bearer ${idToken}`,
-    },
+    credentials: 'include',
+    headers,
   });
   const data = (await res.json()) as {
     transactions?: PaystackLedgerTransaction[];

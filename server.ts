@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import 'dotenv/config';
 import express from 'express';
 import fs from 'fs';
@@ -11,13 +12,46 @@ import {
   buildSitemapXml,
   fetchLiveFirestoreExtraModels,
 } from './src/lib/sitemapGenerator.ts';
+import {
+  ADMIN_EMAILS,
+  SESSION_COOKIE_NAME,
+  STATE_COOKIE_NAME,
+  consumeOAuthState,
+  createOAuthState,
+  deleteAuth0Session,
+  getAuth0ClientId,
+  getAuth0ClientSecret,
+  getAuth0Domain,
+  getAuth0Session,
+  getRedirectUri,
+  isAdminEmailAddress,
+  isAllowedRequestOrigin,
+  isAuth0Configured,
+  parseCookies,
+  renderOAuthCallbackHtml,
+  saveAuth0Session,
+  verifyAuth0IdToken,
+} from './server/oauthHelpers.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const RESETTER_PRICE_KSH = 300;
 const ANYDESK_RESET_PRICE_KSH = 500;
-const ADMIN_EMAILS = ['martin.mbuco@gmail.com', 'izzlamartin@gmail.com'];
+
+const BASE_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'none' as const,
+  path: '/',
+};
+
+const STATE_COOKIE_OPTIONS = {
+  httpOnly: true,
+  secure: true,
+  sameSite: 'none' as const,
+  path: '/auth/callback',
+};
 
 interface IncomingOrderItem {
   packageId?: string;
@@ -127,11 +161,334 @@ async function verifyAdminBearerToken(authHeader: string | undefined): Promise<s
   return user.email.toLowerCase();
 }
 
+function getRequestAuth0Session(req: express.Request) {
+  const cookies = parseCookies(req.headers.cookie);
+  return getAuth0Session(cookies[SESSION_COOKIE_NAME]);
+}
+
+async function verifyAdminRequest(req: express.Request): Promise<string | null> {
+  // 1. Primary: verified Auth0 HttpOnly session cookie
+  const auth0Session = getRequestAuth0Session(req);
+  if (
+    auth0Session?.user.emailVerified &&
+    isAdminEmailAddress(auth0Session.user.email, auth0Session.user.emailVerified)
+  ) {
+    return auth0Session.user.email.toLowerCase();
+  }
+
+  // 2. Compatibility fallback: verified Firebase Bearer ID token (e.g., bridged OIDC token)
+  return verifyAdminBearerToken(req.headers.authorization);
+}
+
+async function fetchPortalPaystackTransactions(secretKey: string, perPage = 100, maxPages = 3) {
+  const rawItems: NonNullable<PaystackVerifyResponse['data']>[] = [];
+  for (let page = 1; page <= maxPages; page += 1) {
+    const response = await fetch(
+      `https://api.paystack.co/transaction?perPage=${perPage}&page=${page}`,
+      {
+        headers: {
+          Authorization: `Bearer ${secretKey}`,
+        },
+      }
+    );
+    const payload = (await response.json()) as {
+      status: boolean;
+      message: string;
+      data?: NonNullable<PaystackVerifyResponse['data']>[];
+    };
+
+    if (!response.ok || !payload.status || !Array.isArray(payload.data)) {
+      if (page === 1) {
+        throw new Error(payload.message || 'Could not fetch Paystack transaction ledger.');
+      }
+      break;
+    }
+
+    rawItems.push(...payload.data);
+    if (payload.data.length < perPage) break;
+  }
+
+  return rawItems.filter(
+    (tx) => typeof tx.reference === 'string' && /^EPS-\d+/i.test(tx.reference.trim())
+  );
+}
+
 async function startServer() {
   const app = express();
   const PORT = Number(process.env.PORT) || 3000;
 
+  // CRITICAL: Reverse proxy terminates TLS and forwards X-Forwarded-Proto: https.
+  app.set('trust proxy', 1);
   app.use(express.json());
+
+  // 301 domain migration redirect from legacy host to primary domain epsonservice.co.ke
+  app.use((req, res, next) => {
+    const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(':')[0].toLowerCase();
+    if (
+      (rawHost === 'resetepson.mwashcyber.co.ke' || rawHost === 'www.epsonservice.co.ke') &&
+      !req.path.startsWith('/api/paystack') &&
+      !req.path.startsWith('/api/auth') &&
+      !req.path.startsWith('/auth/callback')
+    ) {
+      res.redirect(301, `https://epsonservice.co.ke${req.originalUrl}`);
+      return;
+    }
+    next();
+  });
+
+  // --- Auth0 OAuth 2.0 + OIDC Authorization Code (PKCE) Routes ---
+  app.get('/api/auth/url', (_req, res) => {
+    const domain = getAuth0Domain();
+    const clientId = getAuth0ClientId();
+    if (!domain || !clientId || !getAuth0ClientSecret()) {
+      res.status(503).json({
+        error:
+          'Auth0 is not configured yet. Add AUTH0_DOMAIN, AUTH0_CLIENT_ID, and AUTH0_CLIENT_SECRET in Settings > Secrets.',
+      });
+      return;
+    }
+
+    const { state, cookieNonce, codeChallenge, oidcNonce } = createOAuthState();
+    res.cookie(STATE_COOKIE_NAME, cookieNonce, {
+      ...STATE_COOKIE_OPTIONS,
+      maxAge: 10 * 60 * 1000,
+    });
+
+    const params = new URLSearchParams({
+      response_type: 'code',
+      client_id: clientId,
+      redirect_uri: getRedirectUri('/auth/callback'),
+      scope: 'openid profile email',
+      state,
+      nonce: oidcNonce,
+      code_challenge: codeChallenge,
+      code_challenge_method: 'S256',
+      prompt: 'login',
+    });
+
+    res.json({ url: `https://${domain}/authorize?${params.toString()}` });
+  });
+
+  app.get(['/auth/callback', '/auth/callback/'], async (req, res) => {
+    const error = typeof req.query['error'] === 'string' ? req.query['error'] : undefined;
+    const errorDesc =
+      typeof req.query['error_description'] === 'string'
+        ? req.query['error_description']
+        : undefined;
+    const code = typeof req.query['code'] === 'string' ? req.query['code'] : undefined;
+    const state = typeof req.query['state'] === 'string' ? req.query['state'] : undefined;
+    const cookies = parseCookies(req.headers.cookie);
+    const stateNonce = cookies[STATE_COOKIE_NAME];
+
+    res.clearCookie(STATE_COOKIE_NAME, STATE_COOKIE_OPTIONS);
+
+    const stateEntry = consumeOAuthState(state, stateNonce);
+    if (error || !code || !stateEntry) {
+      res
+        .status(400)
+        .type('html')
+        .send(renderOAuthCallbackHtml(false, errorDesc || error || 'Invalid or expired sign-in state'));
+      return;
+    }
+
+    const domain = getAuth0Domain();
+    const clientId = getAuth0ClientId();
+    const clientSecret = getAuth0ClientSecret();
+    if (!domain || !clientId || !clientSecret) {
+      res
+        .status(500)
+        .type('html')
+        .send(renderOAuthCallbackHtml(false, 'Auth0 server configuration is incomplete.'));
+      return;
+    }
+
+    try {
+      const tokenResp = await fetch(`https://${domain}/oauth/token`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/x-www-form-urlencoded',
+        },
+        body: new URLSearchParams({
+          grant_type: 'authorization_code',
+          client_id: clientId,
+          client_secret: clientSecret,
+          code,
+          code_verifier: stateEntry.codeVerifier,
+          redirect_uri: getRedirectUri('/auth/callback'),
+        }),
+      });
+
+      const tokenData = (await tokenResp.json()) as {
+        access_token?: string;
+        id_token?: string;
+        error?: string;
+        error_description?: string;
+      };
+
+      if (!tokenResp.ok || !tokenData.id_token || !tokenData.access_token) {
+        throw new Error(tokenData.error_description || tokenData.error || 'Token exchange failed');
+      }
+
+      // Cryptographically verify ID token signature (RS256 via JWKS), issuer, audience, expiry & nonce
+      const claims = await verifyAuth0IdToken(
+        tokenData.id_token,
+        domain,
+        clientId,
+        stateEntry.oidcNonce
+      );
+
+      let email = (claims.email || '').trim().toLowerCase();
+      let emailVerified = Boolean(claims.email_verified);
+      let displayName = (claims.name || claims.nickname || '').trim();
+      let picture = claims.picture;
+
+      // Fallback to /userinfo if email was omitted from ID token claims
+      if (!email) {
+        const userInfoResp = await fetch(`https://${domain}/userinfo`, {
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+        });
+        if (userInfoResp.ok) {
+          const info = (await userInfoResp.json()) as {
+            email?: string;
+            email_verified?: boolean;
+            name?: string;
+            nickname?: string;
+            picture?: string;
+          };
+          email = (info.email || '').trim().toLowerCase();
+          emailVerified = Boolean(info.email_verified);
+          if (!displayName) displayName = (info.name || info.nickname || '').trim();
+          if (!picture) picture = info.picture;
+        }
+      }
+
+      if (!email) {
+        throw new Error('Auth0 did not return an email address for this account.');
+      }
+
+      const userProfile = {
+        uid: claims.sub,
+        email,
+        emailVerified,
+        displayName: displayName || email.split('@')[0] || 'Customer',
+        picture,
+        isAdmin: isAdminEmailAddress(email, emailVerified),
+      };
+
+      const sessionId = crypto.randomBytes(32).toString('hex');
+      saveAuth0Session(sessionId, userProfile, tokenData.id_token, tokenData.access_token);
+
+      res.cookie(SESSION_COOKIE_NAME, sessionId, {
+        ...BASE_COOKIE_OPTIONS,
+        maxAge: 7 * 24 * 60 * 60 * 1000,
+      });
+      res.type('html').send(renderOAuthCallbackHtml(true));
+    } catch (err) {
+      console.error('Auth0 callback error:', err instanceof Error ? err.message : err);
+      // Avoid 502/503/504: reverse proxy intercepts them with warmup.html.
+      res
+        .status(500)
+        .type('html')
+        .send(renderOAuthCallbackHtml(false, 'Could not complete Auth0 sign-in.'));
+    }
+  });
+
+  app.get('/api/auth/status', (req, res) => {
+    const session = getRequestAuth0Session(req);
+    if (!session) {
+      res.json({
+        authenticated: false,
+        configured: isAuth0Configured(),
+        user: null,
+      });
+      return;
+    }
+
+    res.json({
+      authenticated: true,
+      configured: isAuth0Configured(),
+      user: session.user,
+    });
+  });
+
+  // Strict origin-checked bridge returning the current session's Auth0 OIDC tokens
+  // solely so the client can link Firebase Auth `oidc.auth0` when enabled in Firebase Console.
+  app.post('/api/auth/firebase-bridge', (req, res) => {
+    if (!isAllowedRequestOrigin(req.headers.origin)) {
+      res.status(403).json({ error: 'Forbidden origin' });
+      return;
+    }
+    const session = getRequestAuth0Session(req);
+    if (!session) {
+      res.status(401).json({ error: 'Not authenticated' });
+      return;
+    }
+    res.json({
+      providerId: 'oidc.auth0',
+      idToken: session.idToken,
+      accessToken: session.accessToken,
+    });
+  });
+
+  app.post('/api/auth/logout', (req, res) => {
+    if (!isAllowedRequestOrigin(req.headers.origin)) {
+      res.status(403).json({ error: 'Forbidden origin' });
+      return;
+    }
+    const cookies = parseCookies(req.headers.cookie);
+    deleteAuth0Session(cookies[SESSION_COOKIE_NAME]);
+    res.clearCookie(SESSION_COOKIE_NAME, BASE_COOKIE_OPTIONS);
+    res.json({ ok: true });
+  });
+
+  // Returns verified Paystack EPS-* purchases belonging STRICTLY to the signed-in verified Auth0 email
+  app.get('/api/orders/mine', async (req, res) => {
+    const session = getRequestAuth0Session(req);
+    if (!session || !session.user.emailVerified || !session.user.email) {
+      res.status(401).json({ error: 'Verified Auth0 sign-in required.' });
+      return;
+    }
+
+    const secretKey = (process.env.PAYSTACK_SECRET_KEY || '').trim();
+    if (!secretKey) {
+      res.json({ orders: [] });
+      return;
+    }
+
+    const targetEmail = session.user.email.trim().toLowerCase();
+    try {
+      const ownTransactions = await fetchPortalPaystackTransactions(secretKey, 100, 3);
+      const matched = ownTransactions
+        .filter((tx) => {
+          const txEmail = (tx.customer?.email || '').trim().toLowerCase();
+          return tx.status === 'success' && txEmail === targetEmail;
+        })
+        .map((tx) => {
+          const meta = tx.metadata || {};
+          const cust = tx.customer || {};
+          const fallbackName = [cust.first_name, cust.last_name].filter(Boolean).join(' ').trim();
+          const cleanRef = String(tx.reference || '').replace(/[^a-zA-Z0-9_-]+/g, '_');
+          return {
+            orderId: `PS_${cleanRef}`.slice(0, 40),
+            reference: tx.reference,
+            amountKsh: Math.round((tx.amount || 0) / 100),
+            currency: tx.currency || 'KES',
+            channel: tx.channel || 'paystack',
+            paidAt: tx.paid_at || tx.created_at || new Date().toISOString(),
+            customerName: meta.customer_name || fallbackName || session.user.displayName || 'Customer',
+            phone: meta.phone || cust.phone || 'N/A',
+            email: targetEmail,
+            anydeskId: meta.anydesk_id || '',
+            items: Array.isArray(meta.items) ? meta.items : [],
+          };
+        });
+
+      res.json({ orders: matched });
+    } catch {
+      res.json({ orders: [] });
+    }
+  });
 
   // Public Paystack config endpoint (never exposes secret key)
   app.get('/api/paystack/config', (_req, res) => {
@@ -313,9 +670,9 @@ async function startServer() {
 
   // Admin-authenticated endpoint to fetch Paystack transaction ledger for recovering unrecorded orders
   app.get('/api/paystack/transactions', async (req, res) => {
-    const adminEmail = await verifyAdminBearerToken(req.headers.authorization);
+    const adminEmail = await verifyAdminRequest(req);
     if (!adminEmail) {
-      res.status(403).json({ error: 'Admin Google authentication required to fetch Paystack ledger.' });
+      res.status(403).json({ error: 'Admin Auth0 authentication required to fetch Paystack ledger.' });
       return;
     }
 
@@ -328,39 +685,7 @@ async function startServer() {
     const perPage = Math.max(10, Math.min(100, Number(req.query.perPage) || 100));
 
     try {
-      const rawItems: NonNullable<PaystackVerifyResponse['data']>[] = [];
-      for (let page = 1; page <= 3; page += 1) {
-        const response = await fetch(
-          `https://api.paystack.co/transaction?perPage=${perPage}&page=${page}`,
-          {
-            headers: {
-              Authorization: `Bearer ${secretKey}`,
-            },
-          }
-        );
-        const payload = (await response.json()) as {
-          status: boolean;
-          message: string;
-          data?: NonNullable<PaystackVerifyResponse['data']>[];
-        };
-
-        if (!response.ok || !payload.status || !Array.isArray(payload.data)) {
-          if (page === 1) {
-            res.status(400).json({
-              error: payload.message || 'Could not fetch Paystack transaction ledger.',
-            });
-            return;
-          }
-          break;
-        }
-
-        rawItems.push(...payload.data);
-        if (payload.data.length < perPage) break;
-      }
-
-      const ownTransactions = rawItems.filter(
-        (tx) => typeof tx.reference === 'string' && /^EPS-\d+/i.test(tx.reference.trim())
-      );
+      const ownTransactions = await fetchPortalPaystackTransactions(secretKey, perPage, 3);
 
       const transactions = ownTransactions.map((tx) => {
         const meta = tx.metadata || {};
@@ -385,8 +710,10 @@ async function startServer() {
       });
 
       res.json({ transactions });
-    } catch {
-      res.status(502).json({ error: 'Failed to reach Paystack transaction API.' });
+    } catch (err) {
+      res.status(502).json({
+        error: err instanceof Error ? err.message : 'Failed to reach Paystack transaction API.',
+      });
     }
   });
 

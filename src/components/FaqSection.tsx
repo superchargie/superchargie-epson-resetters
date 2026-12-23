@@ -10,6 +10,18 @@ export interface FaqItem {
 
 export const EPSON_FAQ_ITEMS: FaqItem[] = [
   {
+    id: 'what-is-epsonservice',
+    question: 'What is epsonservice.co.ke (Epson Service)?',
+    answer:
+      'epsonservice.co.ke (Epson Service) is an independent online Epson printer support platform operated by Mwash Cyber in Kenya. We provide verified Epson Adjustment Program (AdjProg) resetters, Service Required troubleshooting guides, and live AnyDesk remote waste ink pad counter resets.',
+  },
+  {
+    id: 'independent-service-disclosure',
+    question: 'Is Epson Service official Epson or an independent service?',
+    answer:
+      'Epson Service (epsonservice.co.ke) is an independent third-party resetter and remote maintenance provider operated by Mwash Cyber. Epson and EcoTank are trademarks of Seiko Epson Corporation.',
+  },
+  {
     id: 'fix-ink-pad-error',
     question:
       'How do I fix "A printer\'s ink pad is at the end of its service life" on Epson L3210 or L3110?',

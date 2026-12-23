@@ -99,7 +99,7 @@ export default async function handler(req: VercelReq, res: VercelRes) {
   const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
   const adminEmail = await verifyAdminBearerToken(authHeader);
   if (!adminEmail) {
-    res.status(403).json({ error: 'Admin Google authentication required to fetch Paystack ledger.' });
+    res.status(403).json({ error: 'Admin Auth0 authentication required to fetch Paystack ledger.' });
     return;
   }
 
