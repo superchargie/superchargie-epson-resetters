@@ -72,10 +72,6 @@ export function getAuth0ClientSecret(): string {
   return (process.env['AUTH0_CLIENT_SECRET'] || '').trim();
 }
 
-export function getAuth0Connection(): string {
-  return (process.env['AUTH0_CONNECTION'] || '').trim();
-}
-
 export function isAuth0Configured(): boolean {
   return Boolean(getAuth0Domain() && getAuth0ClientId() && getAuth0ClientSecret());
 }

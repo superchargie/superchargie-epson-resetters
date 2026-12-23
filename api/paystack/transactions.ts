@@ -1,5 +1,9 @@
 import fs from 'fs';
 import path from 'path';
+import {
+  isAdminEmailAddress,
+  readSessionFromRequest,
+} from '../auth/_lib';
 
 const ADMIN_EMAILS = ['martin.mbuco@gmail.com', 'izzlamartin@gmail.com'];
 
@@ -10,8 +14,10 @@ interface VercelReq {
 }
 
 interface VercelRes {
+  setHeader: (name: string, value: string | string[]) => void;
   status: (code: number) => VercelRes;
   json: (body: unknown) => void;
+  send: (body: string) => void;
 }
 
 interface FirebaseLookupUser {
@@ -95,9 +101,20 @@ export default async function handler(req: VercelReq, res: VercelRes) {
     return;
   }
 
-  const rawAuth = req.headers?.authorization;
-  const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
-  const adminEmail = await verifyAdminBearerToken(authHeader);
+  // 1. Primary: verified Auth0 HttpOnly session cookie
+  const auth0User = readSessionFromRequest(req);
+  let adminEmail: string | null =
+    auth0User && isAdminEmailAddress(auth0User.email, auth0User.emailVerified)
+      ? auth0User.email.toLowerCase()
+      : null;
+
+  // 2. Compatibility fallback: verified Firebase Bearer ID token
+  if (!adminEmail) {
+    const rawAuth = req.headers?.authorization;
+    const authHeader = Array.isArray(rawAuth) ? rawAuth[0] : rawAuth;
+    adminEmail = await verifyAdminBearerToken(authHeader);
+  }
+
   if (!adminEmail) {
     res.status(403).json({ error: 'Admin Auth0 authentication required to fetch Paystack ledger.' });
     return;

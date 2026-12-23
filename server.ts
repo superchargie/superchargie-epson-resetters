@@ -21,7 +21,6 @@ import {
   deleteAuth0Session,
   getAuth0ClientId,
   getAuth0ClientSecret,
-  getAuth0Connection,
   getAuth0Domain,
   getAuth0Session,
   getRedirectUri,
@@ -255,7 +254,6 @@ async function startServer() {
       maxAge: 10 * 60 * 1000,
     });
 
-    const connection = getAuth0Connection();
     const params = new URLSearchParams({
       response_type: 'code',
       client_id: clientId,
@@ -266,7 +264,6 @@ async function startServer() {
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
       prompt: 'login',
-      ...(connection ? { connection } : {}),
     });
 
     res.json({ url: `https://${domain}/authorize?${params.toString()}` });

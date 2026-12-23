@@ -55,6 +55,24 @@
           "value": "text/plain; charset=utf-8"
         }
       ]
+    },
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/index.html",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, must-revalidate"
+        }
+      ]
     }
   ],
   "redirects": [
@@ -83,11 +101,19 @@
   ],
   "rewrites": [
     {
+      "source": "/auth/callback",
+      "destination": "/api/auth/callback"
+    },
+    {
+      "source": "/auth/callback/",
+      "destination": "/api/auth/callback"
+    },
+    {
       "source": "/sitemap.xml",
       "destination": "/api/sitemap"
     },
     {
-      "source": "/((?!api/|assets/|src/assets/|.*\\..*).*)",
+      "source": "/((?!api/|auth/|assets/|src/assets/|.*\\..*).*)",
       "destination": "/index.html"
     }
   ]
