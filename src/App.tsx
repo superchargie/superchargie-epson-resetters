@@ -923,6 +923,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => void handleSignIn()}
+                title="Sign in with Auth0"
                 className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:border-[#003399] hover:text-[#003399] transition-colors whitespace-nowrap shrink-0"
               >
                 <LogIn className="h-3.5 w-3.5" />
@@ -1785,7 +1786,7 @@ export default function App() {
                   onClick={() => void handleSignIn()}
                   className="hover:text-slate-900 transition-colors"
                 >
-                  Admin / Customer Sign In
+                  Admin / Customer Sign In (Auth0)
                 </button>
               )}
             </div>

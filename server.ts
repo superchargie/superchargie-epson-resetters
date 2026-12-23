@@ -21,6 +21,7 @@ import {
   deleteAuth0Session,
   getAuth0ClientId,
   getAuth0ClientSecret,
+  getAuth0Connection,
   getAuth0Domain,
   getAuth0Session,
   getRedirectUri,
@@ -254,6 +255,7 @@ async function startServer() {
       maxAge: 10 * 60 * 1000,
     });
 
+    const connection = getAuth0Connection();
     const params = new URLSearchParams({
       response_type: 'code',
       client_id: clientId,
@@ -264,6 +266,7 @@ async function startServer() {
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
       prompt: 'login',
+      ...(connection ? { connection } : {}),
     });
 
     res.json({ url: `https://${domain}/authorize?${params.toString()}` });
@@ -765,7 +768,13 @@ async function startServer() {
         const parsedUrl = new URL(req.originalUrl, 'http://localhost');
         const resolved = resolveRouteSeo(parsedUrl.pathname, parsedUrl.search, RESETTER_CATALOG);
         const finalHtml = injectSeoIntoHtml(transformed, resolved);
-        res.status(resolved.statusCode).set({ 'Content-Type': 'text/html; charset=utf-8' }).end(finalHtml);
+        res
+          .status(resolved.statusCode)
+          .set({
+            'Content-Type': 'text/html; charset=utf-8',
+            'Cache-Control': 'no-cache, must-revalidate',
+          })
+          .end(finalHtml);
       } catch (err) {
         vite.ssrFixStacktrace(err as Error);
         next(err);
@@ -802,7 +811,13 @@ async function startServer() {
         return;
       }
       const html = injectSeoIntoHtml(baseTemplateHtml, resolved);
-      res.status(resolved.statusCode).set({ 'Content-Type': 'text/html; charset=utf-8' }).send(html);
+      res
+        .status(resolved.statusCode)
+        .set({
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-cache, must-revalidate',
+        })
+        .send(html);
     });
   }
 
